@@ -1,0 +1,192 @@
+# @opentui/svelte
+
+Svelte 5 support for [OpenTUI](https://github.com/anomalyco/opentui).
+
+> [!WARNING]
+> This package is experimental and not yet published. It is built on Svelte's
+> [custom renderer API](https://svelte.dev/docs/svelte/custom-renderers), which is itself experimental, so it supports
+> only `svelte` 5.59.x. Phase 0 covers the `box`, `text` and `input` elements and the `Box`, `Text` and `Input`
+> components.
+
+## Usage
+
+1. Install Svelte next to the package:
+
+```bash
+bun install svelte@5.59.2 @opentui/svelte
+```
+
+2. Add the preload script to `bunfig.toml`. It compiles `.svelte`, `.svelte.js` and `.svelte.ts` files for OpenTUI, and
+   makes `svelte` load its client runtime instead of its server one:
+
+```toml
+preload = ["@opentui/svelte/preload"]
+```
+
+3. Write a component:
+
+```svelte
+<!-- App.svelte -->
+<script lang="ts">
+  import { Box, Input, Text } from "@opentui/svelte/components"
+
+  let name = $state("")
+</script>
+
+<Box style={{ border: true, padding: 1, flexDirection: "column" }}>
+  <Input bind:value={name} placeholder="Your name" focused width={20} />
+  <Text>Hello {name}</Text>
+</Box>
+```
+
+4. Mount it from `index.ts`, and run with `bun index.ts`:
+
+```ts
+import { render } from "@opentui/svelte"
+import App from "./App.svelte"
+
+await render(App)
+```
+
+### Node
+
+Node needs the `svelte-custom-renderer` resolve condition and a loader for `.svelte` files. The Node hook adds both:
+
+```bash
+node --import @opentui/svelte/node-hook index.js
+```
+
+Under Node, the hook can only load this package once it ships compiled JavaScript, because Node does not strip
+TypeScript types inside `node_modules`.
+
+### svelte-check
+
+Give `svelte-check` the same compiler option the preload uses:
+
+```js
+// svelte.config.js
+export default {
+  compilerOptions: {
+    experimental: { customRenderer: "@opentui/svelte/renderer" },
+  },
+}
+```
+
+## Components
+
+`@opentui/svelte/components` exports typed components that wrap the lowercase elements. Use them by default:
+
+- Every option of the renderable is a prop, such as `width`, `flexDirection`, `fg` or `border`.
+- `style` takes an object of the same options, as in the Solid and React adapters. Props win over `style`.
+- `bind:ref` gives you the renderable once it is mounted, and `undefined` after it is removed.
+- `Input` supports `bind:value`, and still calls your own `onInput`.
+
+```svelte
+<script lang="ts">
+  import type { InputRenderable } from "@opentui/core"
+  import { Input } from "@opentui/svelte/components"
+
+  let input = $state<InputRenderable>()
+  let value = $state("")
+
+  $effect(() => input?.focus())
+</script>
+
+<Input bind:ref={input} bind:value onSubmit={(text) => console.log(text)} />
+```
+
+## Lowercase elements
+
+`<box>`, `<text>` and `<input>` can be used directly. They cost less than the components, which helps in large lists,
+but `svelte-check` cannot type them: it checks lowercase tags as HTML and lowercases their attribute names. A few rules
+differ from Svelte in the browser:
+
+- A bare attribute means `true`, as in JSX: `<box border>`.
+- Static attribute values stay strings, as in JSX. Write numbers and booleans as expressions: `<box height={3}>`, not
+  `height="3"`.
+- `style` on a lowercase element arrives as a string and is ignored. Use flat props, or `style` on a component.
+- `onMouseDown`, `onInput` and other `on*` props become renderable event props. Several listeners on one event, such as
+  an `onMouseDown` prop plus an `on()` call from `svelte/events`, all run.
+- Text must be inside `<text>`. Text anywhere else throws, except whitespace between elements.
+- A whitespace run in markup text that contains a newline becomes one space, so you can indent text across lines. A
+  value inserted with `{expression}` keeps its newlines.
+- There is no `bind:this`. Use a component's `bind:ref`, or an `{@attach}` whose node has a `renderable` property.
+
+## Not supported
+
+Svelte rejects these with a compile error in custom renderer components:
+
+- `bind:` on elements
+- transitions and animations
+- `{@html}`
+- `<svelte:window>`, `<svelte:document>`, `<svelte:body>` and `<svelte:head>`
+
+A component's `<style>` block compiles but has no effect.
+
+## API
+
+### `render(component, props?, rendererOrConfig?)`
+
+Mounts `component` into a `CliRenderer`. It creates one from `rendererOrConfig` unless you pass a renderer. Resolves to:
+
+- `exports`: what the component exports
+- `unmount()`
+- `renderer`
+
+Destroying the renderer unmounts the component. If mounting throws, a renderer that `render()` created is destroyed
+before the error is rethrown.
+
+### `testRender(component, props?, options?)`
+
+Mounts `component` into a test renderer from `@opentui/core/testing`. Resolves to the test setup, including:
+
+- `renderOnce`
+- `captureCharFrame`
+- `mockInput`
+- `mockMouse`
+
+It also has `exports` and `unmount()`, as from `render()`.
+
+```ts
+import { flushSync } from "svelte"
+import { testRender } from "@opentui/svelte"
+import App from "./App.svelte"
+
+const app = await testRender(App, {}, { width: 40, height: 10 })
+await app.renderOnce()
+console.log(app.captureCharFrame())
+```
+
+Svelte applies state changes in a microtask. Call `flushSync()` before `renderOnce()` to apply them first.
+
+### `useRenderer()`
+
+Returns the `CliRenderer` the component was mounted into. Call it while the component initialises.
+
+### `extend(renderables)`
+
+Registers custom renderable classes as lowercase elements:
+
+```ts
+import { extend } from "@opentui/svelte"
+
+extend({ gauge: GaugeRenderable })
+```
+
+## Development
+
+From `packages/svelte`:
+
+```bash
+bun test
+```
+
+```bash
+bun run typecheck
+```
+
+```bash
+bun run test:js:node
+```
+
+`test:js:node` runs the same tests under Node 26 against core's `dist` build.
