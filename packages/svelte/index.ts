@@ -1,3 +1,4 @@
+/// <reference path="./src/elements.d.ts" preserve="true" />
 import { CliRenderer, createCliRenderer, engine, type CliRendererConfig } from "@opentui/core"
 import { createTestRenderer, type TestRendererOptions } from "@opentui/core/testing"
 import { flushSync, mount, unmount, type Component } from "svelte"

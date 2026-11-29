@@ -13,9 +13,11 @@
   "main": "index.ts",
   "license": "MIT",
   "scripts": {
+    "build": "bun scripts/build.ts",
     "test": "bun test",
     "test:js:node": "bun scripts/test-node.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.check.json && svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings"
+    "typecheck": "tsc --noEmit -p tsconfig.check.json && svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings",
+    "test:dist": "bun scripts/test-packed-consumer.ts"
   },
   "exports": {
     ".": {
@@ -45,6 +47,7 @@
     "@types/node": "^24.0.0",
     "svelte": "5.59.2",
     "svelte-check": "^4.3.0",
+    "svelte2tsx": "0.7.63",
     "typescript": "^5"
   },
   "dependencies": {

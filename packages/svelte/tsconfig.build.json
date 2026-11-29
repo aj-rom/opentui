@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.check.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "."
+  },
+  // The published files only; scripts/build.ts and scripts/test-node.ts are development tools.
+  "include": [
+    "index.ts",
+    "src/**/*",
+    "scripts/svelte-compile.ts",
+    "scripts/svelte-plugin.ts",
+    "scripts/preload.ts",
+    "scripts/node-hook.ts"
+  ]
+}
