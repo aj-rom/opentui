@@ -103,6 +103,24 @@ export default {
 
 Inside `Text`, the text modifiers are `Span`, `B` (or `Strong`), `I` (or `Em`), `U`, `A` and `Br`.
 
+`TimeToFirstDraw` (`time-to-first-draw`) shows how long the first frame took. `Portal` renders its children in a box
+under the renderer's root, or under the renderable you pass as `mount`, as Solid's `Portal` does. The content keeps
+the component's context and state, and the box is destroyed with the block that holds the `Portal`:
+
+```svelte
+<script lang="ts">
+  import type { BoxRenderable } from "@opentui/core"
+  import { Box, Portal, Text } from "@opentui/svelte/components"
+
+  let overlay = $state<BoxRenderable>()
+</script>
+
+<Box bind:ref={overlay} position="absolute" />
+<Portal mount={overlay}>
+  <Text>Rendered inside the overlay box</Text>
+</Portal>
+```
+
 Use the components by default:
 
 - Every option of the renderable is a prop, such as `width`, `flexDirection`, `fg` or `border`.
