@@ -177,7 +177,38 @@ Svelte applies state changes in a microtask. Call `flushSync()` before `renderOn
 
 ### `useRenderer()`
 
-Returns the `CliRenderer` the component was mounted into. Call it while the component initialises.
+Returns the `CliRenderer` the component was mounted into.
+
+### Hooks
+
+Call these while a component initialises, as you would `getContext`. Each one subscribes when the component mounts and
+unsubscribes when it is destroyed.
+
+| Hook                                       | Calls back or returns                                                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useKeyboard(callback, { release? })`      | Each key press, repeats included. With `release: true`, also key releases, on terminals that report them.                                                               |
+| `usePaste(callback)`                       | Each bracketed paste. Read the text with `decodePasteBytes(event.bytes)` from `@opentui/core`.                                                                          |
+| `onResize(callback)`                       | The new width and height after a resize.                                                                                                                                |
+| `onFocus(callback)`, `onBlur(callback)`    | The terminal window gaining or losing focus.                                                                                                                            |
+| `useSelectionHandler(callback)`            | Each text selection.                                                                                                                                                    |
+| `useTerminalDimensions()`                  | An object whose `width` and `height` update on resize when read in markup or an effect.                                                                                 |
+| `onAnimationTick(fps, callback, options?)` | Calls on the renderer's shared animation clock. `fps` can be a function, so the rate can change; `undefined` pauses. State set in the callback draws in the same frame. |
+| `useTimeline(options?)`                    | A `Timeline` on this renderer. It plays on mount unless `autoplay` is `false`, and stops on destroy.                                                                    |
+
+```svelte
+<script lang="ts">
+  import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/svelte"
+
+  const renderer = useRenderer()
+  const size = useTerminalDimensions()
+
+  useKeyboard((key) => {
+    if (key.name === "q") renderer.destroy()
+  })
+</script>
+
+<text>{size.width}x{size.height}, press q to quit</text>
+```
 
 ### `extend(renderables)`
 
@@ -187,6 +218,28 @@ Registers custom renderable classes as lowercase elements:
 import { extend } from "@opentui/svelte"
 
 extend({ gauge: GaugeRenderable })
+```
+
+`svelte-check` accepts any props on an element it doesn't know, such as `<gauge>`. For typed props and `bind:ref`,
+write a wrapper component the way the built-in ones are written. `forwardFunctionProps` passes on function props,
+which Svelte's spread drops unless their name starts with `on`:
+
+```svelte
+<!-- Gauge.svelte -->
+<script lang="ts">
+  import type { SvelteElement } from "@opentui/svelte"
+  import { forwardFunctionProps, type WrapperProps } from "@opentui/svelte/components"
+  import type { GaugeOptions, GaugeRenderable } from "./gauge-renderable.js"
+
+  let { ref = $bindable(), style, ...rest }: WrapperProps<GaugeOptions, GaugeRenderable> = $props()
+
+  const attachRef = (node: SvelteElement) => {
+    ref = node.renderable as GaugeRenderable
+    return () => (ref = undefined)
+  }
+</script>
+
+<gauge {...style} {...rest} {@attach attachRef} {@attach forwardFunctionProps(rest)}></gauge>
 ```
 
 ## Development
