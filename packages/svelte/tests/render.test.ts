@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it } from "bun:test"
 import { InputRenderable, TextRenderable } from "@opentui/core"
+import { createTestRenderer } from "@opentui/core/testing"
 import { flushSync } from "svelte"
-import { testRender } from "../index.js"
+import { render, testRender } from "../index.js"
 import Counter from "./fixtures/Counter.svelte"
+import DestroyInMount from "./fixtures/DestroyInMount.svelte"
+import Elements from "./fixtures/Elements.svelte"
 import Form from "./fixtures/Form.svelte"
+import Orphan from "./fixtures/Orphan.svelte"
 
 let setup: { renderer: { destroy(): void } } | undefined
 
@@ -66,13 +70,16 @@ describe("@opentui/svelte", () => {
     const input = app.exports.getInput()
     expect(input).toBeInstanceOf(InputRenderable)
 
+    // Typing in the middle shows the bound value written back did not move the cursor to the end.
     input!.focus()
-    await app.mockInput.typeText("Bob")
+    await app.mockInput.typeText("Bb")
+    await app.mockInput.pressArrow("left")
+    await app.mockInput.typeText("o")
     flushSync()
     await app.renderOnce()
 
     expect(app.exports.getName()).toBe("Bob")
-    expect(input!.cursorOffset).toBe(3)
+    expect(input!.cursorOffset).toBe(2)
     expect(app.captureCharFrame()).toContain("Hello Bob")
 
     app.exports.setName("Al")
@@ -92,5 +99,45 @@ describe("@opentui/svelte", () => {
     await settle()
 
     expect(shown.isDestroyed).toBe(true)
+  })
+
+  it("gives lowercase elements JSX semantics and keeps every event listener", async () => {
+    const app = await testRender(Elements, {}, { width: 20, height: 8 })
+    setup = app
+    await app.renderOnce()
+
+    const refs = app.exports.refs()
+    // A bare attribute means true, not "".
+    expect(refs.bordered!.border).toBe(true)
+    expect(refs.input!.focused).toBe(true)
+    // A newline in markup text collapses to one space.
+    expect(app.captureCharFrame()).toContain("Hi Bob")
+    // A wrapper forwards function props that Svelte's spread drops.
+    expect(refs.wrapped!.renderBefore).toBe(refs.drawBefore)
+
+    await app.mockMouse.click(3, 3)
+    flushSync()
+    expect(refs.clicks).toEqual(["prop", "on"])
+    // The listener updated state in a compiled .svelte.ts module.
+    expect(app.exports.refs().count).toBe(1)
+  })
+
+  it("unmounts once mounting ends when an effect destroys the renderer during mount", async () => {
+    const ticks = { count: 0, cleanedUp: false }
+    await testRender(DestroyInMount, { ticks }, { width: 20, height: 4 })
+
+    expect(ticks.cleanedUp).toBe(true)
+    const count = ticks.count
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(ticks.count).toBe(count)
+  })
+
+  it("rethrows a mount error and leaves a renderer it did not create alive", async () => {
+    await expect(testRender(Orphan, {}, { width: 20, height: 4 })).rejects.toThrow("must be inside <text>")
+
+    const { renderer } = await createTestRenderer({ width: 20, height: 4 })
+    setup = { renderer }
+    await expect(render(Orphan, {}, renderer)).rejects.toThrow("must be inside <text>")
+    expect(renderer.isDestroyed).toBe(false)
   })
 })
