@@ -16,6 +16,7 @@ const outDir = resolve(packageRoot, ".node-test")
 const entries = [
   { source: "tests/render.test.ts", output: "tests/render.test.js" },
   { source: "tests/components.test.ts", output: "tests/components.test.js" },
+  { source: "tests/hooks.test.ts", output: "tests/hooks.test.js" },
   { source: "../core/src/testing/bun-test-node.ts", output: "bun-test-node.js" },
 ]
 
