@@ -10,10 +10,11 @@
     TabSelect,
     Text,
     Textarea,
+    TimeToFirstDraw,
     Video,
   } from "@opentui/svelte/components"
 
-  type Kind = "textarea" | "code" | "diff" | "markdown" | "ascii-font" | "scrollbox" | "tab-select" | "image" | "video"
+  type Kind = "textarea" | "code" | "diff" | "markdown" | "ascii-font" | "scrollbox" | "tab-select" | "image" | "video" | "time-to-first-draw"
 
   let { kind, props = {} }: { kind: Kind; props?: Record<string, any> } = $props()
 
@@ -54,5 +55,7 @@
     <Image bind:ref {...props} />
   {:else if kind === "video"}
     <Video bind:ref {...props} />
+  {:else if kind === "time-to-first-draw"}
+    <TimeToFirstDraw bind:ref {...props} />
   {/if}
 {/if}

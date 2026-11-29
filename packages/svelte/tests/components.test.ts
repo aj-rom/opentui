@@ -13,6 +13,7 @@ import {
   SyntaxStyle,
   TabSelectRenderable,
   TextareaRenderable,
+  TimeToFirstDrawRenderable,
   VideoRenderable,
 } from "@opentui/core"
 import { MockTreeSitterClient } from "@opentui/core/testing"
@@ -255,5 +256,13 @@ describe("@opentui/svelte components", () => {
     expect(failures).toEqual([])
     expect(readies).toEqual([160])
     expect(video.maxFps).toBe(12)
+  })
+
+  it("TimeToFirstDraw reports the time to the first frame", async () => {
+    const app = await mountWrapper("time-to-first-draw", { width: 30, height: 1 })
+    await app.renderOnce()
+
+    expect(app.exports.refs().ref).toBeInstanceOf(TimeToFirstDrawRenderable)
+    expect(app.captureCharFrame()).toMatch(/\d/)
   })
 })

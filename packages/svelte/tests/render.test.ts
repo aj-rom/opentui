@@ -17,6 +17,7 @@ import DestroyInMount from "./fixtures/DestroyInMount.svelte"
 import Elements from "./fixtures/Elements.svelte"
 import Form from "./fixtures/Form.svelte"
 import Orphan from "./fixtures/Orphan.svelte"
+import Portals from "./fixtures/Portals.svelte"
 import Reorder from "./fixtures/Reorder.svelte"
 import SpanInBox from "./fixtures/SpanInBox.svelte"
 
@@ -202,5 +203,37 @@ describe("@opentui/svelte", () => {
   it("throws where an element cannot be placed", async () => {
     await expect(testRender(SpanInBox, {}, { width: 10, height: 3 })).rejects.toThrow("<b> must be inside <text>")
     await expect(testRender(BoxInText, {}, { width: 10, height: 3 })).rejects.toThrow("<box> cannot be inside <text>")
+  })
+
+  it("renders a portal under the root or a bound mount, outside its siblings' native order", async () => {
+    const app = await testRender(Portals, {}, { width: 30, height: 10 })
+    setup = app
+    await app.renderOnce()
+
+    const { target, nested, container } = app.exports.refs()
+    const ids = (parent: BaseRenderable) => parent.getChildren().map((child: BaseRenderable) => child.id)
+    expect(container!.parent).toBe(app.renderer.root)
+    expect(app.captureCharFrame()).toContain("portal content")
+    expect(ids(nested!)).toHaveLength(1)
+
+    // A sibling inserted before the portal finds the next sibling that is really in the parent.
+    app.exports.setExtra(true)
+    flushSync()
+    expect(ids(nested!)).toEqual(["mid", "tail"])
+
+    app.exports.setIntoTarget(true)
+    flushSync()
+    expect(container!.parent).toBe(target!)
+    app.exports.setIntoTarget(false)
+    flushSync()
+    expect(container!.parent).toBe(app.renderer.root)
+
+    // Removing the block that holds the portal destroys the container, which lives under the root.
+    app.exports.toggle()
+    flushSync()
+    await app.renderOnce()
+    expect(container!.isDestroyed).toBe(true)
+    expect(app.renderer.root.getChildren()).not.toContain(container)
+    expect(app.captureCharFrame()).not.toContain("portal content")
   })
 })
