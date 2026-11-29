@@ -49,14 +49,30 @@ await render(App)
 
 ### Node
 
-Node needs the `svelte-custom-renderer` resolve condition and a loader for `.svelte` files. The Node hook adds both:
+Node needs the `svelte-custom-renderer` resolve condition and a loader for `.svelte` files and `.svelte.js` modules.
+The Node hook adds both. OpenTUI's native library also needs Node's FFI flags:
 
 ```bash
-node --import @opentui/svelte/node-hook index.js
+node --experimental-ffi --import @opentui/svelte/node-hook index.js
 ```
 
-Under Node, the hook can only load this package once it ships compiled JavaScript, because Node does not strip
-TypeScript types inside `node_modules`.
+`@opentui/svelte/preload` and `@opentui/svelte/bun-plugin` are Bun-only, and throw an error saying so under Node.
+
+### Bundling
+
+Pass the plugin to [Bun.build](https://bun.com/docs/bundler). It compiles the components and bundles Svelte's client
+runtime, so the output runs without the preload:
+
+```ts
+import sveltePlugin from "@opentui/svelte/bun-plugin"
+
+await Bun.build({
+  entrypoints: ["./index.ts"],
+  target: "bun",
+  outdir: "./build",
+  plugins: [sveltePlugin()],
+})
+```
 
 ### svelte-check
 
