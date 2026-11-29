@@ -263,10 +263,9 @@ export function insert(parent: SvelteContainer, node: SvelteNode, anchor: Svelte
 export function remove(node: SvelteChild): void {
   detachVirtual(node)
   detachNative(node)
-  // Svelte can move a removed node back in the same flush, so destruction waits until it settles.
-  process.nextTick(() => {
-    if (!node.parent && node.kind === "element") node.renderable?.destroyRecursively()
-  })
+  // Svelte calls remove only for nodes it discards (moves go through insert), so the subtree is destroyed now. That
+  // also stops work a renderable started, such as an image load, as soon as its block is gone.
+  if (node.kind === "element") node.renderable?.destroyRecursively()
 }
 
 export function setText(node: SvelteText | SvelteComment, text: string): void {

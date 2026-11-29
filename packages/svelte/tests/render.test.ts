@@ -27,8 +27,6 @@ afterEach(() => {
   setup = undefined
 })
 
-const settle = () => new Promise<void>((resolve) => process.nextTick(resolve))
-
 describe("@opentui/svelte", () => {
   it("renders a style object passed to a wrapper and updates on state changes", async () => {
     const app = await testRender(Counter, { label: "Clicks" }, { width: 24, height: 7 })
@@ -66,7 +64,6 @@ describe("@opentui/svelte", () => {
 
     app.exports.toggle()
     flushSync()
-    await settle()
     await app.renderOnce()
 
     expect(app.exports.getShown()).toBeUndefined()
@@ -107,7 +104,6 @@ describe("@opentui/svelte", () => {
 
     app.renderer.destroy()
     flushSync()
-    await settle()
 
     expect(shown.isDestroyed).toBe(true)
   })
