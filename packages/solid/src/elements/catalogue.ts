@@ -1,120 +1,27 @@
-import {
-  ASCIIFontRenderable,
-  BoxRenderable,
-  CodeRenderable,
-  DiffRenderable,
-  ImageRenderable,
-  InputRenderable,
-  LineNumberRenderable,
-  MarkdownRenderable,
-  ScrollBoxRenderable,
-  SelectRenderable,
-  TabSelectRenderable,
-  TextareaRenderable,
-  TextAttributes,
-  TextNodeRenderable,
-  TextRenderable,
-  VideoRenderable,
-  type RenderContext,
-  type TextNodeOptions,
-} from "@opentui/core"
+import { baseRenderableCatalogue } from "@opentui/core"
 import type { RenderableConstructor } from "../types/elements.js"
 
-class SpanRenderable extends TextNodeRenderable {
-  constructor(
-    private readonly _ctx: RenderContext | null,
-    options: TextNodeOptions,
-  ) {
-    super(options)
-  }
-}
+export {
+  BoldSpanRenderable,
+  ItalicSpanRenderable,
+  LineBreakRenderable,
+  LinkRenderable,
+  UnderlineSpanRenderable,
+  type LinkOptions,
+} from "@opentui/core"
 
 export const textNodeKeys = ["span", "b", "strong", "i", "em", "u", "a"] as const
 export type TextNodeKey = (typeof textNodeKeys)[number]
 
-class TextModifierRenderable extends SpanRenderable {
-  constructor(options: any, modifier?: TextNodeKey) {
-    super(null, options)
+// Solid names the kebab-case elements with underscores.
+const {
+  "ascii-font": ascii_font,
+  "tab-select": tab_select,
+  "line-number": line_number,
+  ...sharedComponents
+} = baseRenderableCatalogue
 
-    // Set appropriate attributes based on modifier type
-    if (modifier === "b" || modifier === "strong") {
-      this.attributes = (this.attributes || 0) | TextAttributes.BOLD
-    } else if (modifier === "i" || modifier === "em") {
-      this.attributes = (this.attributes || 0) | TextAttributes.ITALIC
-    } else if (modifier === "u") {
-      this.attributes = (this.attributes || 0) | TextAttributes.UNDERLINE
-    }
-  }
-}
-
-export class BoldSpanRenderable extends TextModifierRenderable {
-  constructor(options: any) {
-    super(options, "b")
-  }
-}
-
-export class ItalicSpanRenderable extends TextModifierRenderable {
-  constructor(options: any) {
-    super(options, "i")
-  }
-}
-
-export class UnderlineSpanRenderable extends TextModifierRenderable {
-  constructor(options: any) {
-    super(options, "u")
-  }
-}
-
-export class LineBreakRenderable extends SpanRenderable {
-  constructor(_ctx: RenderContext | null, options: TextNodeOptions) {
-    super(null, options)
-    this.add()
-  }
-
-  public override add(): number {
-    return super.add("\n")
-  }
-}
-
-export interface LinkOptions extends TextNodeOptions {
-  href: string
-}
-
-export class LinkRenderable extends SpanRenderable {
-  constructor(_ctx: RenderContext | null, options: LinkOptions) {
-    const linkOptions: TextNodeOptions = {
-      ...options,
-      link: { url: options.href },
-    }
-    super(null, linkOptions)
-  }
-}
-
-export const baseComponents = {
-  box: BoxRenderable,
-  text: TextRenderable,
-  input: InputRenderable,
-  select: SelectRenderable,
-  textarea: TextareaRenderable,
-  ascii_font: ASCIIFontRenderable,
-  tab_select: TabSelectRenderable,
-  scrollbox: ScrollBoxRenderable,
-  code: CodeRenderable,
-  diff: DiffRenderable,
-  line_number: LineNumberRenderable,
-  markdown: MarkdownRenderable,
-  image: ImageRenderable,
-  video: VideoRenderable,
-
-  span: SpanRenderable,
-  strong: BoldSpanRenderable,
-  b: BoldSpanRenderable,
-  em: ItalicSpanRenderable,
-  i: ItalicSpanRenderable,
-  u: UnderlineSpanRenderable,
-  br: LineBreakRenderable,
-  a: LinkRenderable,
-}
+export const baseComponents = { ...sharedComponents, ascii_font, tab_select, line_number }
 
 type ComponentCatalogue = Record<string, RenderableConstructor>
 

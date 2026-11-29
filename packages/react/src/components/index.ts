@@ -1,55 +1,7 @@
-import {
-  ASCIIFontRenderable,
-  BoxRenderable,
-  CodeRenderable,
-  DiffRenderable,
-  ImageRenderable,
-  InputRenderable,
-  LineNumberRenderable,
-  MarkdownRenderable,
-  ScrollBoxRenderable,
-  SelectRenderable,
-  TabSelectRenderable,
-  TextareaRenderable,
-  TextRenderable,
-  VideoRenderable,
-} from "@opentui/core"
+import { baseRenderableCatalogue } from "@opentui/core"
 import type { RenderableConstructor } from "../types/components.js"
-import {
-  BoldSpanRenderable,
-  ItalicSpanRenderable,
-  LineBreakRenderable,
-  LinkRenderable,
-  SpanRenderable,
-  UnderlineSpanRenderable,
-} from "./text.js"
 
-export const baseComponents = {
-  box: BoxRenderable,
-  text: TextRenderable,
-  code: CodeRenderable,
-  diff: DiffRenderable,
-  markdown: MarkdownRenderable,
-  input: InputRenderable,
-  select: SelectRenderable,
-  textarea: TextareaRenderable,
-  scrollbox: ScrollBoxRenderable,
-  "ascii-font": ASCIIFontRenderable,
-  "tab-select": TabSelectRenderable,
-  "line-number": LineNumberRenderable,
-  image: ImageRenderable,
-  video: VideoRenderable,
-
-  // Text modifiers
-  span: SpanRenderable,
-  br: LineBreakRenderable,
-  b: BoldSpanRenderable,
-  strong: BoldSpanRenderable,
-  i: ItalicSpanRenderable,
-  em: ItalicSpanRenderable,
-  u: UnderlineSpanRenderable,
-  a: LinkRenderable,
-}
+export const baseComponents = baseRenderableCatalogue
 
 type ComponentCatalogue = Record<string, RenderableConstructor>
 
