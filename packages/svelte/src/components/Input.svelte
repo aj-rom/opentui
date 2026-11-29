@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { InputRenderable, InputRenderableOptions } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
+  import { forwardFunctionProps } from "./forward.js"
   import type { WrapperProps } from "./types.js"
 
   type Props = WrapperProps<InputRenderableOptions, InputRenderable> & {
@@ -24,4 +25,4 @@
   }
 </script>
 
-<input {...style} {...rest} {value} onInput={handleInput} {@attach attachRef} />
+<input {...style} {...rest} {value} onInput={handleInput} {@attach attachRef} {@attach forwardFunctionProps(rest)} />

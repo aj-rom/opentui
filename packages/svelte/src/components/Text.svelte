@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TextOptions, TextRenderable } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
+  import { forwardFunctionProps } from "./forward.js"
   import type { WrapperProps } from "./types.js"
 
   let { ref = $bindable(), style, children, ...rest }: WrapperProps<TextOptions, TextRenderable> = $props()
@@ -11,4 +12,4 @@
   }
 </script>
 
-<text {...style} {...rest} {@attach attachRef}>{@render children?.()}</text>
+<text {...style} {...rest} {@attach attachRef} {@attach forwardFunctionProps(rest)}>{@render children?.()}</text>

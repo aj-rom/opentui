@@ -1,6 +1,8 @@
 import { createRenderer } from "svelte/renderer"
 import {
+  addListener,
   insert,
+  removeListener,
   remove,
   setProp,
   setText,
@@ -46,8 +48,6 @@ export default createRenderer<{
   remove,
 
   // `onMouseDown` arrives as `MouseDown`; renderables take it back as the `onMouseDown` prop.
-  addEventListener: (element, type, handler) => setProp(element, `on${type}`, handler),
-  removeEventListener: (element, type, handler) => {
-    if (element.props.get(`on${type}`) === handler) setProp(element, `on${type}`, undefined)
-  },
+  addEventListener: addListener,
+  removeEventListener: removeListener,
 })

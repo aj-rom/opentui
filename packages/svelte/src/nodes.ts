@@ -43,6 +43,7 @@ export class SvelteElement {
   parent: SvelteContainer | null = null
   readonly children: SvelteChild[] = []
   readonly props = new Map<string, unknown>()
+  readonly listeners = new Map<string, Set<Listener>>()
   ctx: RenderContext | null = null
   private _renderable: BaseRenderable | null = null
 
@@ -100,6 +101,34 @@ function applyProp(renderable: BaseRenderable, name: string, value: unknown, pre
   setRenderableProp(renderable, name, value, prev)
 }
 
+type Listener = (...args: unknown[]) => unknown
+
+/**
+ * Svelte can add several listeners for one event, for example `onMouseDown` and an `on()` call in an attachment. A
+ * renderable takes one handler per event prop, so the prop holds a dispatcher that calls every listener in order.
+ */
+export function addListener(element: SvelteElement, type: string, listener: Listener): void {
+  let listeners = element.listeners.get(type)
+  if (!listeners) {
+    const set = new Set<Listener>()
+    listeners = set
+    element.listeners.set(type, set)
+    setProp(element, `on${type}`, (...args: unknown[]) => {
+      let result: unknown
+      for (const current of [...set]) result = current(...args)
+      return result
+    })
+  }
+  listeners.add(listener)
+}
+
+export function removeListener(element: SvelteElement, type: string, listener: Listener): void {
+  const listeners = element.listeners.get(type)
+  if (!listeners?.delete(listener) || listeners.size > 0) return
+  element.listeners.delete(type)
+  setProp(element, `on${type}`, undefined)
+}
+
 export function setProp(element: SvelteElement, name: string, value: unknown): void {
   const prev = element.props.get(name)
   if (value === undefined) element.props.delete(name)
@@ -148,6 +177,9 @@ function attach(parent: SvelteElement, node: SvelteChild): void {
   if (node.kind === "text") {
     if (!canHoldText(parent.renderable)) {
       if (!isBlank(node.data)) throw orphanTextError(node.data, parent)
+      // Blank text that moved out of a <text> leaves its native node behind.
+      detachNative(node)
+      node.native = null
       return
     }
     node.native ??= TextNodeRenderable.fromString(node.data, { id: nextId("text-node") })
