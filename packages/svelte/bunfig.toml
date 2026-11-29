@@ -1,0 +1,6 @@
+preload = ["@opentui/svelte/preload"]
+
+[test]
+# Core's timer that bounds a Bun poll stall.
+preload = ["@opentui/svelte/preload", "../core/scripts/bun-test-preload.ts"]
+root = "tests"
