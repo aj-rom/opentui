@@ -1,5 +1,7 @@
 import {
+  BoxRenderable,
   isTextNodeRenderable,
+  Renderable,
   setRenderableProp,
   TextNodeRenderable,
   TextRenderable,
@@ -76,11 +78,16 @@ export class SvelteElement extends ChildLinks {
   /** @internal */
   materialize(ctx: RenderContext): boolean {
     if (this._renderable) return false
-    const Renderable = getRenderableConstructor(this.name)
-    if (!Renderable) throw new Error(`[@opentui/svelte] Unknown element <${this.name}>`)
-    this.ctx = ctx
-    this._renderable = new Renderable(ctx, { id: nextId(this.name) })
-    for (const [name, value] of this.props) applyProp(this._renderable, name, value, undefined)
+    const portal = this.name === PORTAL
+    const Constructor = portal ? BoxRenderable : getRenderableConstructor(this.name)
+    if (!Constructor) throw new Error(`[@opentui/svelte] Unknown element <${this.name}>`)
+    // A portal's container belongs to the scene of its mount point, which can differ from its parent's.
+    const mount = portal ? this.props.get(PORTAL_MOUNT) : undefined
+    this.ctx = mount instanceof Renderable ? mount.ctx : ctx
+    this._renderable = new Constructor(this.ctx, { id: nextId(this.name) })
+    for (const [name, value] of this.props) {
+      if (!(portal && name === PORTAL_MOUNT)) applyProp(this._renderable, name, value, undefined)
+    }
     return true
   }
 }
@@ -145,7 +152,37 @@ export function setProp(element: SvelteElement, name: string, value: unknown): v
   const prev = element.props.get(name)
   if (value === undefined) element.props.delete(name)
   else element.props.set(name, value)
+  if (element.name === PORTAL && name === PORTAL_MOUNT) {
+    // A mount bound with bind:ref usually arrives after the portal mounted, so the container moves to it.
+    if (element.renderable && isMounted(element)) placePortal(element)
+    return
+  }
   if (element.renderable) applyProp(element.renderable, name, value, prev)
+}
+
+/*
+ * <portal> renders its children into a container box under its `mount` renderable, or under the root, instead of
+ * under its parent, as Solid's Portal does. The container never sits among its siblings' native nodes, so it is
+ * skipped when they look for an anchor, and only its mount point holds it.
+ */
+const PORTAL = "portal"
+const PORTAL_MOUNT = "mount"
+
+function rootOf(node: SvelteElement): BaseRenderable | null {
+  let current: SvelteContainer = node
+  while (current.kind === "element" && current.parent) current = current.parent
+  return current.kind === "element" && current.name === "#root" ? current.renderable : null
+}
+
+function isMounted(node: SvelteElement): boolean {
+  return rootOf(node) !== null
+}
+
+function placePortal(portal: SvelteElement): void {
+  const mount = (portal.props.get(PORTAL_MOUNT) as BaseRenderable | undefined) ?? rootOf(portal)
+  const container = portal.renderable!
+  if (!mount || container.parent === mount) return
+  mount.add(container)
 }
 
 function canHoldText(renderable: BaseRenderable | null): boolean {
@@ -161,7 +198,7 @@ function orphanTextError(text: string, parent: SvelteElement): Error {
 }
 
 function nativeOf(node: SvelteChild): BaseRenderable | null {
-  if (node.kind === "element") return node.renderable
+  if (node.kind === "element") return node.name === PORTAL ? null : node.renderable
   if (node.kind === "text") return node.native
   return null
 }
@@ -200,6 +237,11 @@ function attach(parent: SvelteElement, node: SvelteChild): void {
 
   const created = node.materialize(parent.ctx!)
   const renderable = node.renderable!
+  if (node.name === PORTAL) {
+    placePortal(node)
+    if (created) for (let child = node.firstChild; child; child = child.next) attach(node, child)
+    return
+  }
   // Core reports these as invalid children with a warning, which hides where the mistake is.
   if (isTextNodeRenderable(renderable) && !canHoldText(parent.renderable)) {
     throw new Error(`[@opentui/svelte] <${node.name}> must be inside <text>, found inside <${parent.name}>`)
@@ -265,7 +307,21 @@ export function remove(node: SvelteChild): void {
   detachNative(node)
   // Svelte calls remove only for nodes it discards (moves go through insert), so the subtree is destroyed now. That
   // also stops work a renderable started, such as an image load, as soon as its block is gone.
-  if (node.kind === "element") node.renderable?.destroyRecursively()
+  if (node.kind === "element") destroyElement(node)
+}
+
+function destroyElement(element: SvelteElement): void {
+  destroyPortalsIn(element)
+  element.renderable?.destroyRecursively()
+}
+
+// Portal containers live under their mount point, outside the native subtree of the element being destroyed.
+function destroyPortalsIn(element: SvelteElement): void {
+  for (let child = element.firstChild; child; child = child.next) {
+    if (child.kind !== "element") continue
+    if (child.name === PORTAL) destroyElement(child)
+    else destroyPortalsIn(child)
+  }
 }
 
 export function setText(node: SvelteText | SvelteComment, text: string): void {
