@@ -87,5 +87,7 @@ export async function testRender<Props extends AnyProps, Exports extends AnyProp
 
 export { useRenderer } from "./src/context.js"
 export * from "./src/hooks.svelte.js"
+export * from "./src/plugins/slots.js"
+export { default as Slot } from "./src/plugins/Slot.svelte"
 export { extend, type RenderableConstructor } from "./src/catalogue.js"
 export type { SvelteElement } from "./src/nodes.js"
