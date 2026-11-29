@@ -244,6 +244,41 @@ unsubscribes when it is destroyed.
 <text>{size.width}x{size.height}, press q to quit</text>
 ```
 
+### Plugin slots
+
+`createSvelteSlotRegistry(renderer, context)` creates the renderer's slot registry, as `createSolidSlotRegistry` does
+for Solid. A plugin's slot renderer returns a Svelte component, or `null` to render nothing. The `<Slot>` renders it
+with the slot's props. The renderer runs once per plugin, so the component follows prop changes itself. A plugin
+component reads the registry's context with `usePluginContext()`.
+
+```svelte
+<!-- App.svelte -->
+<script lang="ts">
+  import { createSvelteSlotRegistry, provideSlotRegistry, Slot, useRenderer } from "@opentui/svelte"
+  import StatusBar from "./StatusBar.svelte"
+
+  const registry = createSvelteSlotRegistry<{ statusbar: { user: string } }>(useRenderer(), { appName: "demo" })
+  provideSlotRegistry(registry)
+  registry.register({ id: "status", slots: { statusbar: () => StatusBar } })
+</script>
+
+<Slot name="statusbar" user="sam" mode="replace">
+  <text>Shown when no plugin renders</text>
+</Slot>
+```
+
+- **`provideSlotRegistry(registry, options?)`** makes the registry the default for `<Slot>`s below, in place of
+  Solid's `createSlot(registry)`. Svelte has no public way to bind a prop into a component. Pass `registry` to the
+  `<Slot>` directly for typed slot names and props.
+- **`mode`** is `append` (the default: the fallback, then every plugin), `replace` (the plugins, or the fallback when
+  none renders) or `single_winner` (the first plugin, or the fallback).
+- **Failures:**
+  - A renderer that throws, or a plugin component that throws while rendering, is reported to the registry's error
+    listeners with `phase: "render"` and `source: "svelte"`.
+  - In its place, the `<Slot>` renders the `failurePlaceholder` snippet, or the fallback when the failed plugin was
+    the only one shown.
+  - A placeholder that throws is reported with `phase: "error_placeholder"`.
+
 ### `extend(renderables)`
 
 Registers custom renderable classes as lowercase elements:
