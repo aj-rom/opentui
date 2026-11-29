@@ -32,11 +32,15 @@ jobs:
             | sort -u > "$RUNNER_TEMP/changed-packages"
           # JS tests import the host native library. bun install only has the
           # published optionalDependency, which does not include this branch's ABI.
-          if grep -E -qx 'packages/(native|core|react|solid|three|examples|ssh)' "$RUNNER_TEMP/changed-packages"; then
+          if grep -E -qx 'packages/(native|core|react|solid|svelte|three|examples|ssh)' "$RUNNER_TEMP/changed-packages"; then
             echo "build_native=true" >> "$GITHUB_OUTPUT"
           fi
           if grep -qx packages/core "$RUNNER_TEMP/changed-packages"; then
             echo "core=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Svelte's typecheck reads core's declarations from its dist build.
+          if grep -qx packages/svelte "$RUNNER_TEMP/changed-packages"; then
+            echo "core_dist=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Bun
@@ -77,7 +81,7 @@ jobs:
         run: bun run build:native --skip-symbols
 
       - name: Build core library
-        if: steps.changes.outputs.core == 'true'
+        if: steps.changes.outputs.core == 'true' || steps.changes.outputs.core_dist == 'true'
         working-directory: packages/core
         run: bun run build:lib
 

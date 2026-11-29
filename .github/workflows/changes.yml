@@ -22,6 +22,9 @@ on:
       solid:
         description: true when the Solid package or something it builds against changed
         value: ${{ jobs.changes.outputs.solid }}
+      svelte:
+        description: true when the Svelte package or something it builds against changed
+        value: ${{ jobs.changes.outputs.svelte }}
       keymap:
         description: true when the keymap package or something it builds against changed
         value: ${{ jobs.changes.outputs.keymap }}
@@ -49,6 +52,7 @@ jobs:
       core: ${{ steps.changes.outputs.core }}
       react: ${{ steps.changes.outputs.react }}
       solid: ${{ steps.changes.outputs.solid }}
+      svelte: ${{ steps.changes.outputs.svelte }}
       keymap: ${{ steps.changes.outputs.keymap }}
       qrcode: ${{ steps.changes.outputs.qrcode }}
       three: ${{ steps.changes.outputs.three }}
