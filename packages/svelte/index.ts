@@ -18,27 +18,48 @@ function mountInto<Props extends AnyProps, Exports extends AnyProps>(
   renderer: CliRenderer,
   component: Component<Props, Exports>,
   props: Props,
+  ownsRenderer: boolean,
 ): MountedApp<Exports> {
   engine.attach(renderer)
-  const target = SvelteElement.root(renderer.root, renderer.root.ctx)
-  const exports = mount(component, {
-    target,
-    renderer: svelteRenderer,
-    props,
-    context: new Map([[rendererContextKey, renderer]]),
-  }) as Exports
-  // Run effects and attachments now, so refs are set when render() resolves.
-  flushSync()
 
+  let exports: Exports | undefined
+  let mounting = true
+  let destroyed = false
   let mounted = true
+
   const unmountApp = () => {
-    if (!mounted) return
+    if (!mounted || !exports) return
     mounted = false
-    renderer.off("destroy", unmountApp)
+    renderer.off("destroy", onDestroy)
     void unmount(exports)
   }
-  renderer.once("destroy", unmountApp)
+  // The renderer can be destroyed while the component mounts, for example from an effect. Unmounting then waits
+  // until mount returns, so the component is never torn down halfway through mounting.
+  const onDestroy = () => {
+    destroyed = true
+    if (!mounting) unmountApp()
+  }
+  renderer.once("destroy", onDestroy)
 
+  try {
+    exports = mount(component, {
+      target: SvelteElement.root(renderer.root, renderer.root.ctx),
+      renderer: svelteRenderer,
+      props,
+      context: new Map([[rendererContextKey, renderer]]),
+    }) as Exports
+    // Run effects and attachments now, so refs are set when render() resolves.
+    flushSync()
+  } catch (error) {
+    renderer.off("destroy", onDestroy)
+    // A renderer this call created would otherwise keep the terminal in raw mode.
+    if (ownsRenderer) renderer.destroy()
+    throw error
+  } finally {
+    mounting = false
+  }
+
+  if (destroyed) unmountApp()
   return { exports, unmount: unmountApp }
 }
 
@@ -50,7 +71,7 @@ export async function render<Props extends AnyProps, Exports extends AnyProps = 
 ): Promise<MountedApp<Exports> & { renderer: CliRenderer }> {
   const renderer =
     rendererOrConfig instanceof CliRenderer ? rendererOrConfig : await createCliRenderer(rendererOrConfig)
-  return { ...mountInto(renderer, component, props), renderer }
+  return { ...mountInto(renderer, component, props, !(rendererOrConfig instanceof CliRenderer)), renderer }
 }
 
 /** Mounts `component` into a test renderer. */
@@ -60,7 +81,7 @@ export async function testRender<Props extends AnyProps, Exports extends AnyProp
   options: TestRendererOptions = {},
 ) {
   const setup = await createTestRenderer(options)
-  return { ...setup, ...mountInto(setup.renderer, component, props) }
+  return { ...setup, ...mountInto(setup.renderer, component, props, true) }
 }
 
 export { useRenderer } from "./src/context.js"
