@@ -1,6 +1,9 @@
 import { plugin as registerBunPlugin, type BunPlugin } from "bun"
 import { readFile } from "node:fs/promises"
-import { compileSvelteComponent, svelteConditionRedirects } from "./svelte-compile.ts"
+import { compileSvelteComponent, compileSvelteModule, svelteConditionRedirects } from "./svelte-compile.ts"
+
+// Svelte's module compiler takes JavaScript, so `.svelte.ts` loses its types first.
+const typeScript = new Bun.Transpiler({ loader: "ts" })
 
 const sveltePluginStateKey = Symbol.for("opentui.svelte.plugin")
 
@@ -25,6 +28,13 @@ export function createSveltePlugin(): BunPlugin {
       build.onLoad({ filter: /\.svelte(?:[?#].*)?$/ }, async (args) => {
         const path = stripQueryAndHash(args.path)
         return { contents: compileSvelteComponent(await readFile(path, "utf8"), path), loader: "js" }
+      })
+
+      build.onLoad({ filter: /\.svelte\.[cm]?[jt]s(?:[?#].*)?$/ }, async (args) => {
+        const path = stripQueryAndHash(args.path)
+        let source = await readFile(path, "utf8")
+        if (/\.[cm]?ts$/.test(path)) source = typeScript.transformSync(source)
+        return { contents: compileSvelteModule(source, path), loader: "js" }
       })
     },
   }
