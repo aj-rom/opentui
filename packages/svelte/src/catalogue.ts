@@ -1,13 +1,10 @@
-import { BoxRenderable, InputRenderable, TextRenderable, type BaseRenderable, type RenderContext } from "@opentui/core"
+import { baseRenderableCatalogue, type BaseRenderable, type RenderContext } from "@opentui/core"
 
-export type RenderableConstructor = new (ctx: RenderContext, options: { id: string }) => BaseRenderable
+// Options are typed loosely, as in Solid: elements are built with an id and receive the rest as props.
+export type RenderableConstructor = new (ctx: RenderContext, options: any) => BaseRenderable
 
-// Phase 0 covers the elements the wrappers need. The full catalogue moves to a shared seam with Solid's in Phase 1.
-const catalogue: Record<string, RenderableConstructor> = {
-  box: BoxRenderable,
-  text: TextRenderable,
-  input: InputRenderable,
-}
+// Svelte uses the shared element names as they are, kebab-case included (`<tab-select>`).
+const catalogue: Record<string, RenderableConstructor> = { ...baseRenderableCatalogue }
 
 /** Registers custom renderables as lowercase elements. */
 export function extend(objects: Record<string, RenderableConstructor>): void {

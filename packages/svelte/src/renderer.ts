@@ -35,13 +35,9 @@ export default createRenderer<{
   setAttribute: setProp,
   removeAttribute: (element, name) => setProp(element, name, undefined),
 
-  getFirstChild: (node: SvelteContainer) => node.children[0] ?? null,
-  getLastChild: (node: SvelteContainer) => node.children.at(-1) ?? null,
-  getNextSibling: (node: SvelteChild) => {
-    const siblings = node.parent?.children
-    if (!siblings) return null
-    return siblings[siblings.indexOf(node) + 1] ?? null
-  },
+  getFirstChild: (node: SvelteContainer) => node.firstChild,
+  getLastChild: (node: SvelteContainer) => node.lastChild,
+  getNextSibling: (node: SvelteChild) => node.next,
   getParent: (node: SvelteChild) => node.parent,
 
   insert,

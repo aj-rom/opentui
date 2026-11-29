@@ -17,37 +17,49 @@ import { getRenderableConstructor } from "./catalogue.js"
 export type SvelteChild = SvelteElement | SvelteText | SvelteComment
 export type SvelteContainer = SvelteElement | SvelteFragment
 
+// Children are a linked list, so Svelte's sibling walks and anchored inserts take constant time.
+abstract class ChildLinks {
+  parent: SvelteContainer | null = null
+  prev: SvelteChild | null = null
+  next: SvelteChild | null = null
+}
+
 export class SvelteFragment {
   readonly kind = "fragment"
   readonly parent = null
-  readonly children: SvelteChild[] = []
+  firstChild: SvelteChild | null = null
+  lastChild: SvelteChild | null = null
 }
 
-export class SvelteComment {
+export class SvelteComment extends ChildLinks {
   readonly kind = "comment"
-  parent: SvelteContainer | null = null
 
-  constructor(public data: string) {}
+  constructor(public data: string) {
+    super()
+  }
 }
 
-export class SvelteText {
+export class SvelteText extends ChildLinks {
   readonly kind = "text"
-  parent: SvelteContainer | null = null
   native: TextNodeRenderable | null = null
 
-  constructor(public data: string) {}
+  constructor(public data: string) {
+    super()
+  }
 }
 
-export class SvelteElement {
+export class SvelteElement extends ChildLinks {
   readonly kind = "element"
-  parent: SvelteContainer | null = null
-  readonly children: SvelteChild[] = []
+  firstChild: SvelteChild | null = null
+  lastChild: SvelteChild | null = null
   readonly props = new Map<string, unknown>()
   readonly listeners = new Map<string, Set<Listener>>()
   ctx: RenderContext | null = null
   private _renderable: BaseRenderable | null = null
 
-  constructor(readonly name: string) {}
+  constructor(readonly name: string) {
+    super()
+  }
 
   /** The element's renderable, or `null` until the element joins a mounted tree. */
   get renderable(): BaseRenderable | null {
@@ -156,9 +168,8 @@ function nativeOf(node: SvelteChild): BaseRenderable | null {
 
 /** The native node that `node` must be placed before: the first later sibling that reached the native tree. */
 function nativeAnchor(node: SvelteChild): BaseRenderable | undefined {
-  const siblings = node.parent!.children
-  for (let i = siblings.indexOf(node) + 1; i < siblings.length; i++) {
-    const native = nativeOf(siblings[i]!)
+  for (let sibling = node.next; sibling; sibling = sibling.next) {
+    const native = nativeOf(sibling)
     if (native) return native
   }
   return undefined
@@ -188,16 +199,39 @@ function attach(parent: SvelteElement, node: SvelteChild): void {
   }
 
   const created = node.materialize(parent.ctx!)
-  placeNative(parent, node.renderable!, node)
+  const renderable = node.renderable!
+  // Core reports these as invalid children with a warning, which hides where the mistake is.
+  if (isTextNodeRenderable(renderable) && !canHoldText(parent.renderable)) {
+    throw new Error(`[@opentui/svelte] <${node.name}> must be inside <text>, found inside <${parent.name}>`)
+  }
+  if (!isTextNodeRenderable(renderable) && canHoldText(parent.renderable)) {
+    throw new Error(`[@opentui/svelte] <${node.name}> cannot be inside <${parent.name}>; only text and spans can`)
+  }
+  placeNative(parent, renderable, node)
   // An element that already had a renderable kept its native children while it moved.
-  if (created) for (const child of node.children) attach(node, child)
+  if (created) for (let child = node.firstChild; child; child = child.next) attach(node, child)
 }
 
 function detachVirtual(node: SvelteChild): void {
-  if (!node.parent) return
-  const siblings = node.parent.children
-  siblings.splice(siblings.indexOf(node), 1)
-  node.parent = null
+  const parent = node.parent
+  if (!parent) return
+  if (node.prev) node.prev.next = node.next
+  else parent.firstChild = node.next
+  if (node.next) node.next.prev = node.prev
+  else parent.lastChild = node.prev
+  node.parent = node.prev = node.next = null
+}
+
+function linkBefore(parent: SvelteContainer, node: SvelteChild, anchor: SvelteChild | null): void {
+  // An anchor that is not a child of `parent` appends, as an index lookup that missed did before.
+  const before = anchor?.parent === parent ? anchor : null
+  node.parent = parent
+  node.next = before
+  node.prev = before ? before.prev : parent.lastChild
+  if (node.prev) node.prev.next = node
+  else parent.firstChild = node
+  if (before) before.prev = node
+  else parent.lastChild = node
 }
 
 function detachNative(node: SvelteChild): void {
@@ -205,18 +239,24 @@ function detachNative(node: SvelteChild): void {
   native?.parent?.remove(native)
 }
 
-export function insert(parent: SvelteContainer, node: SvelteNode, anchor: SvelteChild | null): void {
-  // Inserting a fragment moves its children and leaves it empty.
-  const nodes = node.kind === "fragment" ? node.children.splice(0) : [node]
-  for (const child of nodes) {
-    detachVirtual(child)
-    const index = anchor ? parent.children.indexOf(anchor) : -1
-    if (index === -1) parent.children.push(child)
-    else parent.children.splice(index, 0, child)
-    child.parent = parent
+function insertChild(parent: SvelteContainer, child: SvelteChild, anchor: SvelteChild | null): void {
+  // Placing a node before itself leaves it where it is.
+  if (child === anchor) return
+  detachVirtual(child)
+  linkBefore(parent, child, anchor)
+  if (parent.kind === "element" && parent.renderable) attach(parent, child)
+  else detachNative(child)
+}
 
-    if (parent.kind === "element" && parent.renderable) attach(parent, child)
-    else detachNative(child)
+export function insert(parent: SvelteContainer, node: SvelteNode, anchor: SvelteChild | null): void {
+  if (node.kind !== "fragment") {
+    insertChild(parent, node, anchor)
+    return
+  }
+  // Inserting a fragment moves its children and leaves it empty.
+  for (let child = node.firstChild; child; child = node.firstChild) {
+    detachVirtual(child)
+    insertChild(parent, child, anchor)
   }
 }
 
