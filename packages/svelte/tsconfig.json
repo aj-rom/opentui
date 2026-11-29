@@ -14,12 +14,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
-    "types": ["bun", "node"],
-    // Check against core's declarations, as Solid's build does, rather than core's source and flags.
-    "paths": {
-      "@opentui/core": ["../core/dist"],
-      "@opentui/core/*": ["../core/dist/*"]
-    }
+    "types": ["bun", "node"]
   },
   "include": ["index.ts", "src/**/*", "scripts/**/*", "tests/**/*"]
 }

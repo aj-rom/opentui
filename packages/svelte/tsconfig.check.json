@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Type checks read core's declarations, as Solid's build does, rather than core's source and stricter flags.
+    // This lives apart from tsconfig.json because Bun applies `paths` at runtime, and tests must run core's source.
+    "paths": {
+      "@opentui/core": ["../core/dist"],
+      "@opentui/core/*": ["../core/dist/*"]
+    }
+  }
+}

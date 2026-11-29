@@ -15,7 +15,7 @@
   "scripts": {
     "test": "bun test",
     "test:js:node": "bun scripts/test-node.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "typecheck": "tsc --noEmit -p tsconfig.check.json && svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings"
   },
   "exports": {
     ".": {

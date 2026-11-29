@@ -1,13 +1,24 @@
 import { afterEach, describe, expect, it } from "bun:test"
-import { InputRenderable, TextRenderable } from "@opentui/core"
+import {
+  type BaseRenderable,
+  BoldSpanRenderable,
+  InputRenderable,
+  LinkRenderable,
+  TextAttributes,
+  TextRenderable,
+} from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { flushSync } from "svelte"
 import { render, testRender } from "../index.js"
+import BoxInText from "./fixtures/BoxInText.svelte"
+import Catalogue from "./fixtures/Catalogue.svelte"
 import Counter from "./fixtures/Counter.svelte"
 import DestroyInMount from "./fixtures/DestroyInMount.svelte"
 import Elements from "./fixtures/Elements.svelte"
 import Form from "./fixtures/Form.svelte"
 import Orphan from "./fixtures/Orphan.svelte"
+import Reorder from "./fixtures/Reorder.svelte"
+import SpanInBox from "./fixtures/SpanInBox.svelte"
 
 let setup: { renderer: { destroy(): void } } | undefined
 
@@ -139,5 +150,61 @@ describe("@opentui/svelte", () => {
     setup = { renderer }
     await expect(render(Orphan, {}, renderer)).rejects.toThrow("must be inside <text>")
     expect(renderer.isDestroyed).toBe(false)
+  })
+
+  it("renders the shared catalogue: text modifiers, links, kebab-case tags and a bound select", async () => {
+    const app = await testRender(Catalogue, {}, { width: 42, height: 12 })
+    setup = app
+    await app.renderOnce()
+
+    const lines = app.captureCharFrame().split("\n")
+    expect(lines[0]).toContain("plain bold it un red link")
+    expect(lines[1]).toContain("next")
+    expect(app.captureCharFrame()).toContain("Tab")
+
+    const { text, select } = app.exports.refs()
+    const spans = text!.getTextChildren()
+    const bold = spans.find((span: BaseRenderable) => span instanceof BoldSpanRenderable) as BoldSpanRenderable
+    expect(bold.attributes & TextAttributes.BOLD).toBe(TextAttributes.BOLD)
+    const link = spans.find((span: BaseRenderable) => span instanceof LinkRenderable) as LinkRenderable
+    expect(link.link?.url).toBe("https://one.example")
+
+    app.exports.setHref("https://two.example")
+    flushSync()
+    expect(link.link?.url).toBe("https://two.example")
+
+    // bind:selectedIndex follows the renderable, and the renderable follows the binding.
+    select!.focus()
+    await app.mockInput.pressArrow("down")
+    flushSync()
+    expect(app.exports.refs().index).toBe(1)
+    app.exports.setIndex(0)
+    flushSync()
+    expect(select!.getSelectedIndex()).toBe(0)
+  })
+
+  it("keeps native order through keyed reorders of elements and text nodes", async () => {
+    const app = await testRender(Reorder, {}, { width: 10, height: 6 })
+    setup = app
+
+    const order = () =>
+      app.exports
+        .getList()!
+        .getChildren()
+        .map((child: BaseRenderable) => child.id)
+    expect(order()).toEqual(["item-a", "item-b", "item-c"])
+
+    for (const items of [["c", "a", "b"], ["b", "c"], ["d", "b", "a", "c"], []]) {
+      app.exports.setItems(items)
+      flushSync()
+      expect(order()).toEqual(items.map((item) => `item-${item}`))
+      await app.renderOnce()
+      expect(app.captureCharFrame().split("\n")[items.length]!.startsWith(items.join(""))).toBe(true)
+    }
+  })
+
+  it("throws where an element cannot be placed", async () => {
+    await expect(testRender(SpanInBox, {}, { width: 10, height: 3 })).rejects.toThrow("<b> must be inside <text>")
+    await expect(testRender(BoxInText, {}, { width: 10, height: 3 })).rejects.toThrow("<box> cannot be inside <text>")
   })
 })
