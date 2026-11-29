@@ -5,8 +5,7 @@ Svelte 5 support for [OpenTUI](https://github.com/anomalyco/opentui).
 > [!WARNING]
 > This package is experimental and not yet published. It is built on Svelte's
 > [custom renderer API](https://svelte.dev/docs/svelte/custom-renderers), which is itself experimental, so it supports
-> only `svelte` 5.59.x. Phase 0 covers the `box`, `text` and `input` elements and the `Box`, `Text` and `Input`
-> components.
+> only `svelte` 5.59.x.
 
 ## Usage
 
@@ -74,12 +73,27 @@ export default {
 
 ## Components
 
-`@opentui/svelte/components` exports typed components that wrap the lowercase elements. Use them by default:
+`@opentui/svelte/components` exports a typed component for each element:
+
+| Component   | Element      | Component    | Element       |
+| ----------- | ------------ | ------------ | ------------- |
+| `Box`       | `box`        | `Code`       | `code`        |
+| `ScrollBox` | `scrollbox`  | `Diff`       | `diff`        |
+| `Text`      | `text`       | `Markdown`   | `markdown`    |
+| `Input`     | `input`      | `LineNumber` | `line-number` |
+| `Textarea`  | `textarea`   | `AsciiFont`  | `ascii-font`  |
+| `Select`    | `select`     | `Image`      | `image`       |
+| `TabSelect` | `tab-select` | `Video`      | `video`       |
+
+Inside `Text`, the text modifiers are `Span`, `B` (or `Strong`), `I` (or `Em`), `U`, `A` and `Br`.
+
+Use the components by default:
 
 - Every option of the renderable is a prop, such as `width`, `flexDirection`, `fg` or `border`.
 - `style` takes an object of the same options, as in the Solid and React adapters. Props win over `style`.
 - `bind:ref` gives you the renderable once it is mounted, and `undefined` after it is removed.
-- `Input` supports `bind:value`, and still calls your own `onInput`.
+- `Input` supports `bind:value`, and `Select` and `TabSelect` support `bind:selectedIndex`. Your own `onInput` or
+  `onChange` still runs.
 
 ```svelte
 <script lang="ts">
@@ -97,7 +111,8 @@ export default {
 
 ## Lowercase elements
 
-`<box>`, `<text>` and `<input>` can be used directly. They cost less than the components, which helps in large lists,
+Each component's element can be used directly, with the names in the table above, such as `<box>` or
+`<tab-select>`. They cost less than the components, which helps in large lists,
 but `svelte-check` cannot type them: it checks lowercase tags as HTML and lowercases their attribute names. A few rules
 differ from Svelte in the browser:
 
@@ -107,7 +122,8 @@ differ from Svelte in the browser:
 - `style` on a lowercase element arrives as a string and is ignored. Use flat props, or `style` on a component.
 - `onMouseDown`, `onInput` and other `on*` props become renderable event props. Several listeners on one event, such as
   an `onMouseDown` prop plus an `on()` call from `svelte/events`, all run.
-- Text must be inside `<text>`. Text anywhere else throws, except whitespace between elements.
+- Text and the text modifiers (`<span>`, `<b>`, `<a href>` and the others) must be inside `<text>`, and other
+  elements cannot be. Either mistake throws. Whitespace between elements is ignored.
 - A whitespace run in markup text that contains a newline becomes one space, so you can indent text across lines. A
   value inserted with `{expression}` keeps its newlines.
 - There is no `bind:this`. Use a component's `bind:ref`, or an `{@attach}` whose node has a `renderable` property.
