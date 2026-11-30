@@ -297,7 +297,15 @@ const registerResolveParent = (resolveParentsByRecency: string[], resolveParent:
   }
 }
 
-const rewriteImportSpecifiers = (code: string, resolveReplacement: (specifier: string) => string | null): string => {
+/**
+ * Replaces the specifiers of `import`, `export … from`, `import()` and `require()` in `code` with what
+ * `resolveReplacement` returns, leaving those it returns `null` for. A framework's compile step uses it to point code it
+ * compiles at runtime modules, as this plugin's own loaders do.
+ */
+export const rewriteImportSpecifiers = (
+  code: string,
+  resolveReplacement: (specifier: string) => string | null,
+): string => {
   let transformedCode = code
 
   for (const pattern of resolveImportSpecifierPatterns) {
