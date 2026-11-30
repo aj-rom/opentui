@@ -324,6 +324,16 @@ tree's `onError`. A nested `<TreeSlot>` must extend its parent's path.
 `provideSlotTree(tree, { placeholder })` takes the place of `createTreeSlot(tree, options)`. Pass `tree` to the
 `<TreeSlot>` directly for typed paths and inputs.
 
+### Scrollback
+
+`createScrollbackWriter(component, props?, options?)` renders a component once into a scrollback snapshot, as Solid's
+`createScrollbackWriter` does, and `writeSvelteToScrollback(renderer, component, props?, options?)` writes one.
+`props` can be a function of the scrollback context.
+
+- The component sees a renderer with the snapshot's size, through `useRenderer()` and `useTerminalDimensions()`.
+- Without a `height`, the snapshot is measured until its height settles.
+- The options are `width`, `height`, `rowColumns`, `startOnNewLine` and `trailingNewline`.
+
 ### `extend(renderables)`
 
 Registers custom renderable classes as lowercase elements:
