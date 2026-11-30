@@ -17,6 +17,10 @@ const testRuns = [
     cwd: resolve(rootDir, "src/solid"),
     args: ["test", "./tests"],
   },
+  {
+    cwd: resolve(rootDir, "src/svelte"),
+    args: ["test", "./tests"],
+  },
 ] as const
 
 for (const run of testRuns) {

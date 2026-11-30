@@ -78,6 +78,8 @@ const keymapEntrypoints = [
   join(rootDir, "src/opentui.ts"),
   join(rootDir, "src/react/index.ts"),
   join(rootDir, "src/solid/index.ts"),
+  // A rune module, which ships with its runes for the app's Svelte compiler, as svelte-package ships them.
+  join(rootDir, "src/svelte/index.svelte.ts"),
   join(rootDir, "src/runtime-modules.ts"),
 ]
 
@@ -203,6 +205,12 @@ const exports = {
     types: "./src/solid/index.d.ts",
     import: "./src/solid/index.js",
     require: "./src/solid/index.js",
+  },
+  "./svelte": {
+    types: "./src/svelte/index.svelte.d.ts",
+    svelte: "./src/svelte/index.svelte.js",
+    import: "./src/svelte/index.svelte.js",
+    default: "./src/svelte/index.svelte.js",
   },
   "./runtime-modules": {
     types: "./src/runtime-modules.d.ts",

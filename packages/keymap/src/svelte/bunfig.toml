@@ -1,0 +1,5 @@
+preload = ["@opentui/svelte/preload"]
+
+[test]
+preload = ["@opentui/svelte/preload"]
+root = "."

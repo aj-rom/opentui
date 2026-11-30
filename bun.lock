@@ -70,11 +70,13 @@
       "devDependencies": {
         "@opentui/react": "workspace:*",
         "@opentui/solid": "workspace:*",
+        "@opentui/svelte": "workspace:*",
         "@types/bun": "1.4.1",
         "@types/node": "^24.0.0",
         "@types/react": "^19.2.0",
         "react": ">=19.2.0",
         "solid-js": "1.9.16",
+        "svelte": "5.59.2",
         "typescript": "^5",
       },
       "peerDependencies": {
@@ -82,12 +84,14 @@
         "@opentui/solid": "workspace:*",
         "react": ">=19.2.0",
         "solid-js": "^1.9.12",
+        "svelte": ">=5.59.2 <5.60.0",
       },
       "optionalPeers": [
         "@opentui/react",
         "@opentui/solid",
         "react",
         "solid-js",
+        "svelte",
       ],
     },
     "packages/native": {
