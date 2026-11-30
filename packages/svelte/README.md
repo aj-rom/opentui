@@ -334,6 +334,21 @@ tree's `onError`. A nested `<TreeSlot>` must extend its parent's path.
 - Without a `height`, the snapshot is measured until its height settles.
 - The options are `width`, `height`, `rowColumns`, `startOnNewLine` and `trailingNewline`.
 
+### Runtime plugins
+
+`@opentui/svelte/runtime-plugin-support` lets plugins that an app loads at runtime use the app's own copies of
+`@opentui/core`, `@opentui/svelte` and Svelte, as Solid's entry point of the same name does. Those plugins may come
+from a `node_modules` folder without either installed. A plugin's `.svelte` files are compiled against the app's
+renderer and Svelte runtime. Without this, components from two copies could not render together.
+
+```toml
+preload = ["@opentui/svelte/runtime-plugin-support"]
+```
+
+To add modules of your own, call `ensureRuntimePluginSupport({ additional })` from
+`@opentui/svelte/runtime-plugin-support/configure` before anything imports the entry point. The options are core's:
+`additional`, `core`, `preserve` and `rewrite`. Both entry points are Bun-only.
+
 ### `extend(renderables)`
 
 Registers custom renderable classes as lowercase elements:
