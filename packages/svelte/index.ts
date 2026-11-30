@@ -1,10 +1,8 @@
 /// <reference path="./src/elements.d.ts" preserve="true" />
 import { CliRenderer, createCliRenderer, engine, type CliRendererConfig } from "@opentui/core"
 import { createTestRenderer, type TestRendererOptions } from "@opentui/core/testing"
-import { flushSync, mount, unmount, type Component } from "svelte"
-import { rendererContextKey } from "./src/context.js"
-import { SvelteElement } from "./src/nodes.js"
-import svelteRenderer from "./src/renderer.js"
+import type { Component } from "svelte"
+import { mountComponent, type MountedComponent } from "./src/mount.js"
 
 type AnyProps = Record<string, any>
 
@@ -23,34 +21,20 @@ function mountInto<Props extends AnyProps, Exports extends AnyProps>(
 ): MountedApp<Exports> {
   engine.attach(renderer)
 
-  let exports: Exports | undefined
+  let app: MountedComponent<Exports> | undefined
   let mounting = true
   let destroyed = false
-  let mounted = true
 
-  const unmountApp = () => {
-    if (!mounted || !exports) return
-    mounted = false
-    renderer.off("destroy", onDestroy)
-    void unmount(exports)
-  }
   // The renderer can be destroyed while the component mounts, for example from an effect. Unmounting then waits
   // until mount returns, so the component is never torn down halfway through mounting.
   const onDestroy = () => {
     destroyed = true
-    if (!mounting) unmountApp()
+    if (!mounting) app?.unmount()
   }
   renderer.once("destroy", onDestroy)
 
   try {
-    exports = mount(component, {
-      target: SvelteElement.root(renderer.root, renderer.root.ctx),
-      renderer: svelteRenderer,
-      props,
-      context: new Map([[rendererContextKey, renderer]]),
-    }) as Exports
-    // Run effects and attachments now, so refs are set when render() resolves.
-    flushSync()
+    app = mountComponent<Exports>(component, props, renderer.root, renderer.root.ctx, renderer)
   } catch (error) {
     renderer.off("destroy", onDestroy)
     // A renderer this call created would otherwise keep the terminal in raw mode.
@@ -60,8 +44,15 @@ function mountInto<Props extends AnyProps, Exports extends AnyProps>(
     mounting = false
   }
 
-  if (destroyed) unmountApp()
-  return { exports, unmount: unmountApp }
+  const mounted = app
+  if (destroyed) mounted.unmount()
+  return {
+    exports: mounted.exports,
+    unmount: () => {
+      renderer.off("destroy", onDestroy)
+      mounted.unmount()
+    },
+  }
 }
 
 /** Mounts `component` into a renderer, creating one from `rendererOrConfig` when given a config. */
@@ -87,6 +78,7 @@ export async function testRender<Props extends AnyProps, Exports extends AnyProp
 
 export { useRenderer } from "./src/context.js"
 export * from "./src/hooks.svelte.js"
+export * from "./src/scrollback.svelte.js"
 export * from "./src/plugins/slots.js"
 export { default as Slot } from "./src/plugins/Slot.svelte"
 export * from "./src/plugins/tree.js"
