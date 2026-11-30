@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it } from "bun:test"
-import type { PluginErrorEvent } from "@opentui/core"
+import { SlotTree, type PluginErrorEvent } from "@opentui/core"
 import { flushSync } from "svelte"
-import { testRender, type SveltePlugin } from "../index.js"
+import { testRender, type SveltePlugin, type SvelteSlotNode } from "../index.js"
+import BareText from "./fixtures/slots/BareText.svelte"
+import Chip from "./fixtures/slots/Chip.svelte"
+import { log } from "./fixtures/slots/log.js"
+import LooseSpan from "./fixtures/slots/LooseSpan.svelte"
+import OtherSlot from "./fixtures/slots/OtherSlot.svelte"
+import Plain from "./fixtures/slots/Plain.svelte"
+import StatusSlot from "./fixtures/slots/StatusSlot.svelte"
+import TreeHost from "./fixtures/slots/TreeHost.svelte"
+import UserText from "./fixtures/slots/UserText.svelte"
 import Exploding from "./fixtures/slots/Exploding.svelte"
 import { mounts } from "./fixtures/slots/mounts.svelte.js"
 import Named from "./fixtures/slots/Named.svelte"
@@ -155,10 +164,116 @@ describe("@opentui/svelte slots", () => {
     ])
   })
 
+  it("fails a plugin that renders text outside <text> into its placeholder", async () => {
+    const { registry, errors, frame } = await mountHost("works")
+    registry.register({ id: "bare", slots: { statusbar: () => BareText } })
+    registry.register(statusPlugin("status"))
+
+    const output = await frame()
+    expect(output).toContain("failed bare")
+    expect(output).toContain("plugin demo sam")
+    expect(errors).toEqual([
+      'bare:statusbar:render:svelte:[@opentui/svelte] A slot plugin rendered text "hi" outside <text>; wrap it in <text>',
+    ])
+  })
+
   it("renders nothing for a plugin whose renderer returns null, falling back in single_winner", async () => {
     const { app, registry, frame } = await mountHost()
     registry.register({ id: "empty", slots: { statusbar: () => null } })
     app.exports.setMode("single_winner")
     expect(await frame()).toContain("fallback")
+  })
+})
+
+describe("@opentui/svelte tree slots", () => {
+  type TreeSlots = { footer: { user: string }; "footer.status": {}; other: {} }
+
+  async function mountTree(
+    tree: SlotTree<SvelteSlotNode, TreeSlots>,
+    scenario: "nested" | "single" | "plain" | "escape",
+    withPlaceholder = false,
+  ) {
+    const app = await testRender(TreeHost, { tree, scenario, withPlaceholder }, { width: 60, height: 4 })
+    setup = app
+    const frame = async () => {
+      flushSync()
+      await app.renderOnce()
+      return app.captureCharFrame().split("\n")[0]!.trim()
+    }
+    return { app, frame }
+  }
+
+  it("renders placements around the children, mounts each claim once, and checks containment", async () => {
+    const tree = new SlotTree<SvelteSlotNode, TreeSlots>()
+    log.length = 0
+    const a = tree.owner("a")
+    a.claim({ after: "footer.status", render: () => ({ component: Chip, props: { label: "[after]" } }) })
+    a.claim({ append: "footer", render: () => UserText })
+    tree
+      .owner("b")
+      .claim({ before: "footer.status", render: () => ({ component: Chip, props: { label: "[before]" } }) })
+
+    const { app, frame } = await mountTree(tree, "nested")
+    expect(await frame()).toBe("[before]status[after][ava]")
+
+    app.exports.setUser("kai")
+    const b = tree.owner("b")
+    b.reset()
+    b.claim({ replace: "footer.status", render: () => ({ component: Plain, props: { label: "(mine)" } }) })
+    expect(await frame()).toBe("(mine)[after][kai]")
+    expect(log).toEqual(["+[before]", "+[after]", "-[before]"])
+
+    app.renderer.destroy()
+    await expect(mountTree(tree, "escape")).rejects.toThrow('Slot "other" is mounted inside "footer"')
+  })
+
+  it("mounts a claim once when another claim mounts its target slot, and releases it all on dispose", async () => {
+    const tree = new SlotTree<SvelteSlotNode, TreeSlots>()
+    log.length = 0
+    tree.owner("host").claim({ append: "footer", render: () => StatusSlot })
+    tree.owner("ext").claim({ append: "footer.status", render: () => ({ component: Chip, props: { label: "ext" } }) })
+
+    const { app, frame } = await mountTree(tree, "single")
+    expect([await frame(), log]).toEqual(["ext", ["+ext"]])
+
+    // Without the nested slot, the claim falls back to its mounted ancestor, footer.
+    tree.owner("host").reset()
+    await Promise.resolve()
+    expect([await frame(), log]).toEqual(["ext", ["+ext", "-ext", "+ext"]])
+
+    app.exports.hide()
+    flushSync()
+    expect([log, tree.resolution().placed.size]).toEqual([["+ext", "-ext", "+ext", "-ext"], 0])
+  })
+
+  it("checks a slot that a replace claim mounts against the replaced slot", async () => {
+    const errors: string[] = []
+    const tree = new SlotTree<SvelteSlotNode, TreeSlots>({ onError: (event) => errors.push(event.error.message) })
+    tree.owner("x").claim({ replace: "footer", render: () => OtherSlot })
+
+    const { frame } = await mountTree(tree, "plain")
+    expect([await frame(), errors]).toEqual([
+      "",
+      ['Slot "other" is mounted inside "footer" but its path does not extend it'],
+    ])
+  })
+
+  it("contains a claim that renders text outside <text> in its own boundary, reported once", async () => {
+    const errors: string[] = []
+    const tree = new SlotTree<SvelteSlotNode, TreeSlots>({
+      onError: (event) => errors.push(`${event.owner} ${event.path}: ${event.error.message}`),
+    })
+    tree.owner("bare").claim({ append: "footer", render: () => BareText })
+    tree.owner("span").claim({ append: "footer", render: () => LooseSpan })
+    tree.owner("ok").claim({ append: "footer", render: () => UserText })
+
+    const { app, frame } = await mountTree(tree, "plain", true)
+    expect(await frame()).toBe("(bare)(span)[ava]")
+    app.exports.setUser("kai")
+    expect(await frame()).toBe("(bare)(span)[kai]")
+    expect(errors).toEqual([
+      'bare footer: [@opentui/svelte] A slot plugin rendered text "hi" outside <text>; wrap it in <text>',
+      "span footer: [@opentui/svelte] A slot plugin rendered <span> outside <text>; wrap it in <text>",
+    ])
   })
 })

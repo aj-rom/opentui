@@ -247,9 +247,18 @@ unsubscribes when it is destroyed.
 ### Plugin slots
 
 `createSvelteSlotRegistry(renderer, context)` creates the renderer's slot registry, as `createSolidSlotRegistry` does
-for Solid. A plugin's slot renderer returns a Svelte component, or `null` to render nothing. The `<Slot>` renders it
-with the slot's props. The renderer runs once per plugin, so the component follows prop changes itself. A plugin
-component reads the registry's context with `usePluginContext()`.
+for Solid. A plugin's slot renderer returns one of these:
+
+- a Svelte component,
+- `{ component, props }`, for data the component needs beyond the slot's props, such as a label,
+- `null`, to render nothing.
+
+The `<Slot>` renders the component with the slot's props. The renderer runs once per plugin, so the component follows
+prop changes itself. A plugin component reads the registry's context with `usePluginContext()`.
+
+Plugin output is layout content: renderables, with any text inside its own `<text>`. A plugin can't know where its
+slot sits, so bare text or a span at its top level fails into the placeholder, as in Solid. Don't put a `<Slot>`
+inside `<text>`.
 
 ```svelte
 <!-- App.svelte -->
@@ -278,6 +287,42 @@ component reads the registry's context with `usePluginContext()`.
   - In its place, the `<Slot>` renders the `failurePlaceholder` snippet, or the fallback when the failed plugin was
     the only one shown.
   - A placeholder that throws is reported with `phase: "error_placeholder"`.
+
+### Slot trees
+
+`<TreeSlot>` renders a mounted path of core's hierarchical `SlotTree`, as Solid's `createTreeSlot` does. A claim's
+`render(input)` returns a component, or `{ component, props }`. The slot renders it with the path's `input` as props.
+
+The slot renders, in order:
+
+1. the `before` claims,
+2. the `replace` claim, or else the `prepend` claims, the children and the `append` claims,
+3. the `after` claims.
+
+Each claim mounts once, in its own boundary. A failed claim renders the `placeholder` snippet and is reported to the
+tree's `onError`. A nested `<TreeSlot>` must extend its parent's path.
+
+```svelte
+<script lang="ts">
+  import { SlotTree } from "@opentui/core"
+  import { provideSlotTree, TreeSlot, type SvelteSlotNode } from "@opentui/svelte"
+  import Chip from "./Chip.svelte"
+
+  type Slots = { footer: { user: string }; "footer.status": {} }
+  const tree = new SlotTree<SvelteSlotNode, Slots>()
+  tree.owner("plugin").claim({ after: "footer.status", render: () => ({ component: Chip, props: { label: "!" } }) })
+  provideSlotTree(tree)
+</script>
+
+<box flexDirection="row">
+  <TreeSlot path="footer" input={{ user: "ava" }}>
+    <TreeSlot path="footer.status"><text>status</text></TreeSlot>
+  </TreeSlot>
+</box>
+```
+
+`provideSlotTree(tree, { placeholder })` takes the place of `createTreeSlot(tree, options)`. Pass `tree` to the
+`<TreeSlot>` directly for typed paths and inputs.
 
 ### `extend(renderables)`
 
