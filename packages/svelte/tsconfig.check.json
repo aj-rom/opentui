@@ -5,6 +5,8 @@
     // This lives apart from tsconfig.json because Bun applies `paths` at runtime, and tests must run core's source.
     "paths": {
       "@opentui/core": ["../core/dist"],
+      // The one subpath whose dist file is not named after it.
+      "@opentui/core/runtime-plugin-support/configure": ["../core/dist/runtime-plugin-support-configure"],
       "@opentui/core/*": ["../core/dist/*"]
     }
   }

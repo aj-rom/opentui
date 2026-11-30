@@ -19,9 +19,14 @@ const licensePath = resolve(rootDir, "../../LICENSE")
 const isCi = process.argv.includes("--ci")
 const packageJson = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8"))
 
-const entryScripts = ["svelte-compile.ts", "svelte-plugin.ts", "preload.ts", "node-hook.ts"].map(
-  (name) => `scripts/${name}`,
-)
+const entryScripts = [
+  "svelte-compile.ts",
+  "svelte-plugin.ts",
+  "preload.ts",
+  "node-hook.ts",
+  "runtime-plugin-support.ts",
+  "runtime-plugin-support-configure.ts",
+].map((name) => `scripts/${name}`)
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(rootDir, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -108,6 +113,14 @@ writeBunOnlyStub("scripts/svelte-plugin.node.js", `${packageJson.name}/bun-plugi
   "createSveltePlugin",
   "ensureSveltePlugin",
 ])
+writeBunOnlyStub("scripts/runtime-plugin-support.node.js", `${packageJson.name}/runtime-plugin-support`, [
+  "ensureRuntimePluginSupport",
+])
+writeBunOnlyStub(
+  "scripts/runtime-plugin-support-configure.node.js",
+  `${packageJson.name}/runtime-plugin-support/configure`,
+  ["ensureRuntimePluginSupport"],
+)
 
 const exports = {
   ".": { types: "./index.d.ts", svelte: "./index.js", import: "./index.js", default: "./index.js" },
@@ -125,6 +138,16 @@ const exports = {
     default: "./scripts/svelte-plugin.node.js",
   },
   "./node-hook": { types: "./scripts/node-hook.d.ts", default: "./scripts/node-hook.js" },
+  "./runtime-plugin-support": {
+    types: "./scripts/runtime-plugin-support.d.ts",
+    bun: "./scripts/runtime-plugin-support.js",
+    default: "./scripts/runtime-plugin-support.node.js",
+  },
+  "./runtime-plugin-support/configure": {
+    types: "./scripts/runtime-plugin-support-configure.d.ts",
+    bun: "./scripts/runtime-plugin-support-configure.js",
+    default: "./scripts/runtime-plugin-support-configure.node.js",
+  },
 }
 
 const dependencies = { ...packageJson.dependencies }

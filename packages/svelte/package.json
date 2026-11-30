@@ -40,6 +40,14 @@
     },
     "./node-hook": {
       "import": "./scripts/node-hook.ts"
+    },
+    "./runtime-plugin-support": {
+      "types": "./scripts/runtime-plugin-support.ts",
+      "import": "./scripts/runtime-plugin-support.ts"
+    },
+    "./runtime-plugin-support/configure": {
+      "types": "./scripts/runtime-plugin-support-configure.ts",
+      "import": "./scripts/runtime-plugin-support-configure.ts"
     }
   },
   "devDependencies": {
