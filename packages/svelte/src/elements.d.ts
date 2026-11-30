@@ -27,6 +27,7 @@ declare namespace svelteHTML {
     u: LooseElement
     a: LooseElement
     portal: LooseElement
+    "slot-content": LooseElement
     "time-to-first-draw": LooseElement
   }
 }

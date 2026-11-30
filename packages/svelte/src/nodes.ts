@@ -57,6 +57,8 @@ export class SvelteElement extends ChildLinks {
   readonly props = new Map<string, unknown>()
   readonly listeners = new Map<string, Set<Listener>>()
   ctx: RenderContext | null = null
+  /** For <slot-content>, which has no renderable: whether its children are in the native tree. */
+  groupAttached = false
   private _renderable: BaseRenderable | null = null
 
   constructor(readonly name: string) {
@@ -194,62 +196,97 @@ function isBlank(text: string): boolean {
 }
 
 function orphanTextError(text: string, parent: SvelteElement): Error {
+  if (parent.name === GROUP) {
+    return new Error(`[@opentui/svelte] A slot plugin rendered text "${text}" outside <text>; wrap it in <text>`)
+  }
   return new Error(`[@opentui/svelte] Text "${text}" must be inside <text>, found inside <${parent.name}>`)
 }
 
+/*
+ * <slot-content> wraps what a slot plugin or tree slot claim renders. It has no renderable: its children go into the
+ * native tree of its nearest ancestor that has one, in order, so it adds nothing to the layout. A plugin cannot know
+ * its host, so its content is checked as layout content, renderables with text inside their own <text>, as it is
+ * inserted here: inside the plugin's <svelte:boundary>, before the host's subtree is attached.
+ */
+const GROUP = "slot-content"
+
+/** The element whose renderable holds `element`'s native children, or null while it is not attached. */
+function nativeHost(element: SvelteElement): SvelteElement | null {
+  if (element.name !== GROUP) return element.renderable ? element : null
+  if (!element.groupAttached || element.parent?.kind !== "element") return null
+  return nativeHost(element.parent)
+}
+
 function nativeOf(node: SvelteChild): BaseRenderable | null {
-  if (node.kind === "element") return node.name === PORTAL ? null : node.renderable
+  if (node.kind === "element") return node.name === PORTAL || node.name === GROUP ? null : node.renderable
   if (node.kind === "text") return node.native
   return null
 }
 
-/** The native node that `node` must be placed before: the first later sibling that reached the native tree. */
-function nativeAnchor(node: SvelteChild): BaseRenderable | undefined {
-  for (let sibling = node.next; sibling; sibling = sibling.next) {
-    const native = nativeOf(sibling)
+/** The first native node in `node`, looking into <slot-content>. */
+function firstNative(node: SvelteChild): BaseRenderable | null {
+  if (node.kind !== "element" || node.name !== GROUP) return nativeOf(node)
+  for (let child = node.firstChild; child; child = child.next) {
+    const native = firstNative(child)
     if (native) return native
   }
-  return undefined
+  return null
 }
 
-function placeNative(parent: SvelteElement, native: BaseRenderable, node: SvelteChild): void {
+/**
+ * The native node that `node` must be placed before: the first later sibling that reached the native tree, continuing
+ * past the end of an enclosing <slot-content>, whose children share its parent's native tree.
+ */
+function nativeAnchor(node: SvelteChild): BaseRenderable | undefined {
+  for (let current: SvelteChild = node; ; ) {
+    for (let sibling = current.next; sibling; sibling = sibling.next) {
+      const native = firstNative(sibling)
+      if (native) return native
+    }
+    const parent = current.parent
+    if (parent?.kind !== "element" || parent.name !== GROUP) return undefined
+    current = parent
+  }
+}
+
+function placeNative(host: SvelteElement, native: BaseRenderable, node: SvelteChild): void {
   const anchor = nativeAnchor(node)
-  if (anchor) parent.renderable!.insertBefore(native, anchor)
-  else parent.renderable!.add(native)
+  if (anchor) host.renderable!.insertBefore(native, anchor)
+  else host.renderable!.add(native)
 }
 
-/** Gives `node` and its unmounted descendants native nodes under the mounted `parent`. */
+/** Gives `node` and its unmounted descendants native nodes under the attached `parent`. */
 function attach(parent: SvelteElement, node: SvelteChild): void {
   if (node.kind === "comment") return
+  const host = nativeHost(parent)!
 
   if (node.kind === "text") {
-    if (!canHoldText(parent.renderable)) {
-      if (!isBlank(node.data)) throw orphanTextError(node.data, parent)
+    if (!canHoldText(host.renderable)) {
       // Blank text that moved out of a <text> leaves its native node behind.
       detachNative(node)
       node.native = null
       return
     }
     node.native ??= TextNodeRenderable.fromString(node.data, { id: nextId("text-node") })
-    placeNative(parent, node.native, node)
+    placeNative(host, node.native, node)
     return
   }
 
-  const created = node.materialize(parent.ctx!)
+  if (node.name === GROUP) {
+    // Attaching, or moving, a group places each of its children.
+    node.groupAttached = true
+    for (let child = node.firstChild; child; child = child.next) attach(node, child)
+    return
+  }
+
+  const created = node.materialize(host.ctx!)
   const renderable = node.renderable!
   if (node.name === PORTAL) {
     placePortal(node)
     if (created) for (let child = node.firstChild; child; child = child.next) attach(node, child)
     return
   }
-  // Core reports these as invalid children with a warning, which hides where the mistake is.
-  if (isTextNodeRenderable(renderable) && !canHoldText(parent.renderable)) {
-    throw new Error(`[@opentui/svelte] <${node.name}> must be inside <text>, found inside <${parent.name}>`)
-  }
-  if (!isTextNodeRenderable(renderable) && canHoldText(parent.renderable)) {
-    throw new Error(`[@opentui/svelte] <${node.name}> cannot be inside <${parent.name}>; only text and spans can`)
-  }
-  placeNative(parent, renderable, node)
+  placeNative(host, renderable, node)
   // An element that already had a renderable kept its native children while it moved.
   if (created) for (let child = node.firstChild; child; child = child.next) attach(node, child)
 }
@@ -277,16 +314,70 @@ function linkBefore(parent: SvelteContainer, node: SvelteChild, anchor: SvelteCh
 }
 
 function detachNative(node: SvelteChild): void {
+  if (node.kind === "element" && node.name === GROUP) {
+    node.groupAttached = false
+    for (let child = node.firstChild; child; child = child.next) detachNative(child)
+    return
+  }
   const native = nativeOf(node)
   native?.parent?.remove(native)
 }
 
+type TextRole = "text" | "span" | "other" | "unknown"
+
+/** Whether an element holds text (`<text>`, spans), is a span, or neither; known from its tag before it mounts. */
+function textRole(element: SvelteElement): TextRole {
+  if (element.renderable) {
+    if (isTextNodeRenderable(element.renderable)) return "span"
+    return element.renderable instanceof TextRenderable ? "text" : "other"
+  }
+  if (element.name === PORTAL || element.name === GROUP) return "other"
+  const Constructor = getRenderableConstructor(element.name)
+  if (!Constructor) return "unknown"
+  if (Constructor === TextNodeRenderable || Constructor.prototype instanceof TextNodeRenderable) return "span"
+  if (Constructor === TextRenderable || Constructor.prototype instanceof TextRenderable) return "text"
+  return "other"
+}
+
+/*
+ * Placement is checked as a node is inserted under an element, mounted or not, rather than when the renderables are
+ * created. Svelte builds a tree before attaching it, so the renderables of a whole subtree are created at its
+ * topmost insert; checked there, the error would surface far from its cause and outside any <svelte:boundary> around
+ * it. Core alone only warns and drops the child, which hides the mistake.
+ */
+function checkPlacement(parent: SvelteElement, child: SvelteChild): void {
+  if (child.kind === "comment") return
+  const parentRole = textRole(parent)
+  if (parentRole === "unknown") return
+  const holdsText = parentRole !== "other"
+  if (child.kind === "text") {
+    if (!holdsText && !isBlank(child.data)) throw orphanTextError(child.data, parent)
+    return
+  }
+  if (child.name === PORTAL) return
+  if (child.name === GROUP) {
+    if (holdsText) throw new Error(`[@opentui/svelte] A slot cannot be inside <${parent.name}>`)
+    return
+  }
+  const childRole = textRole(child)
+  if (childRole === "span" && !holdsText) {
+    if (parent.name === GROUP) {
+      throw new Error(`[@opentui/svelte] A slot plugin rendered <${child.name}> outside <text>; wrap it in <text>`)
+    }
+    throw new Error(`[@opentui/svelte] <${child.name}> must be inside <text>, found inside <${parent.name}>`)
+  }
+  if (childRole !== "span" && childRole !== "unknown" && holdsText) {
+    throw new Error(`[@opentui/svelte] <${child.name}> cannot be inside <${parent.name}>; only text and spans can`)
+  }
+}
+
 function insertChild(parent: SvelteContainer, child: SvelteChild, anchor: SvelteChild | null): void {
+  if (parent.kind === "element") checkPlacement(parent, child)
   // Placing a node before itself leaves it where it is.
   if (child === anchor) return
   detachVirtual(child)
   linkBefore(parent, child, anchor)
-  if (parent.kind === "element" && parent.renderable) attach(parent, child)
+  if (parent.kind === "element" && nativeHost(parent)) attach(parent, child)
   else detachNative(child)
 }
 
@@ -311,6 +402,13 @@ export function remove(node: SvelteChild): void {
 }
 
 function destroyElement(element: SvelteElement): void {
+  if (element.name === GROUP) {
+    // Its children's natives sit in the host, outside any renderable of the group's own.
+    for (let child = element.firstChild; child; child = child.next) {
+      if (child.kind === "element") destroyElement(child)
+    }
+    return
+  }
   destroyPortalsIn(element)
   element.renderable?.destroyRecursively()
 }
@@ -332,7 +430,8 @@ export function setText(node: SvelteText | SvelteComment, text: string): void {
     return
   }
   const parent = node.parent
-  if (parent?.kind === "element" && parent.renderable && !canHoldText(parent.renderable) && !isBlank(text)) {
-    throw orphanTextError(text, parent)
+  if (parent?.kind === "element" && !isBlank(text)) {
+    const role = textRole(parent)
+    if (role === "other") throw orphanTextError(text, parent)
   }
 }
