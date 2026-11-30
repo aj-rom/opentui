@@ -4,6 +4,7 @@ import {
   BoldSpanRenderable,
   InputRenderable,
   LinkRenderable,
+  Renderable,
   TextAttributes,
   TextRenderable,
 } from "@opentui/core"
@@ -14,7 +15,9 @@ import BoxInText from "./fixtures/BoxInText.svelte"
 import Catalogue from "./fixtures/Catalogue.svelte"
 import Counter from "./fixtures/Counter.svelte"
 import DestroyInMount from "./fixtures/DestroyInMount.svelte"
+import EffectThrows from "./fixtures/EffectThrows.svelte"
 import Elements from "./fixtures/Elements.svelte"
+import Exploding from "./fixtures/slots/Exploding.svelte"
 import Form from "./fixtures/Form.svelte"
 import Orphan from "./fixtures/Orphan.svelte"
 import Portals from "./fixtures/Portals.svelte"
@@ -147,6 +150,18 @@ describe("@opentui/svelte", () => {
     setup = { renderer }
     await expect(render(Orphan, {}, renderer)).rejects.toThrow("must be inside <text>")
     expect(renderer.isDestroyed).toBe(false)
+
+    // An effect that throws after others started: the tree comes off the renderer and the started effects stop.
+    const ticks = { count: 0, cleanedUp: false }
+    await expect(render(EffectThrows, { ticks }, renderer)).rejects.toThrow("effect failed")
+    expect(ticks.cleanedUp).toBe(true)
+    expect(renderer.root.getChildren()).toEqual([])
+
+    // A component whose script throws fails inside mount() itself, and leaves no renderables behind.
+    const registered = new Set(Renderable.renderablesByNumber.keys())
+    await expect(render(Exploding, {}, renderer)).rejects.toThrow("subtree exploded")
+    expect(renderer.root.getChildren()).toEqual([])
+    expect(new Set(Renderable.renderablesByNumber.keys())).toEqual(registered)
   })
 
   it("renders the shared catalogue: text modifiers, links, kebab-case tags and a bound select", async () => {
