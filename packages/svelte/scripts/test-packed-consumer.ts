@@ -168,7 +168,12 @@ export { render, useKeyboard }
   ]
   console.log("Node:", run(nodePath, [...nodeRun, "main.js"], appDir).trim())
 
-  for (const specifier of [`${packageJson.name}/preload`, `${packageJson.name}/bun-plugin`]) {
+  for (const specifier of [
+    `${packageJson.name}/preload`,
+    `${packageJson.name}/bun-plugin`,
+    `${packageJson.name}/runtime-plugin-support`,
+    `${packageJson.name}/runtime-plugin-support/configure`,
+  ]) {
     const output = run(nodePath, ["--input-type=module", "-e", `await import(${JSON.stringify(specifier)})`], appDir, {
       expectFailure: true,
     })
