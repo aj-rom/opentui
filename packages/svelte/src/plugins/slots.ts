@@ -13,10 +13,23 @@ import { getContext, setContext, type Component, type Snippet } from "svelte"
 export type { SlotMode }
 
 /**
- * What a Svelte plugin's slot renderer returns: a component, which the slot renders with its props, or nothing. A
- * renderer runs once per plugin, so the component reacts to prop changes itself.
+ * What a Svelte slot renderer or tree slot claim returns: a component, or a component with props of its own, which
+ * the slot renders with its props or input, or nothing. A renderer runs once per plugin, so the component reacts to
+ * prop changes itself; `props` carries what Solid's renderers close over in JSX, such as a label.
  */
-export type SvelteSlotNode = Component<any> | null | undefined
+export type SvelteSlotContent = Component<any> | { component: Component<any>; props?: Record<string, unknown> }
+
+export type SvelteSlotNode = SvelteSlotContent | null | undefined
+
+/** @internal */
+export function slotContent(
+  node: SvelteSlotNode,
+): { component: Component<any>; props: Record<string, unknown> } | null {
+  if (!node) return null
+  // A component is a function, so the two forms never overlap.
+  if (typeof node === "function") return { component: node, props: {} }
+  return { component: node.component, props: node.props ?? {} }
+}
 
 export type SveltePlugin<TSlots extends object, TContext extends PluginContext = PluginContext> = Plugin<
   SvelteSlotNode,

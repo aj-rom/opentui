@@ -5,6 +5,7 @@
   import {
     getProvidedSlotRegistry,
     setPluginContext,
+    slotContent,
     type SvelteSlotNode,
     type SvelteSlotRegistry,
   } from "./slots.js"
@@ -42,7 +43,12 @@
   setPluginContext(() => registry.context)
 
   let version = $state(0)
-  $effect(() => registry.subscribe(() => version++))
+  $effect(() => {
+    const unsubscribe = registry.subscribe(() => version++)
+    // A change between the first render and this effect would otherwise be missed.
+    untrack(() => version++)
+    return unsubscribe
+  })
 
   // A renderer runs once per plugin entry; its component then follows the slot's props.
   let cache = new Map<string, { renderer: unknown; rendered: Rendered }>()
@@ -119,7 +125,8 @@
     {@render failureView(item.failure, fallbackOnFailure)}
   {:else if item.node}
     <svelte:boundary onerror={(error) => onSubtreeError(item.id, error)}>
-      <item.node {...slotProps} />
+      {@const content = slotContent(item.node)!}
+      <slot-content><content.component {...slotProps} {...content.props} /></slot-content>
       {#snippet failed()}
         {@render failureView(subtreeFailures.get(item.id), fallbackOnFailure)}
       {/snippet}
