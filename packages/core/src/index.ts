@@ -16,6 +16,7 @@ export { Timeline, createTimeline, engine, getTimelineEngine } from "./animation
 export type { TimelineOptions, AnimationOptions, JSAnimation, EasingFunctions } from "./animation/Timeline.js"
 export * from "./lib/index.js"
 export * from "./renderer.js"
+export * from "./scrollback-snapshot.js"
 export * from "./plugins/types.js"
 export * from "./plugins/registry.js"
 export * from "./plugins/core-slot.js"
