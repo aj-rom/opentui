@@ -46,6 +46,7 @@ It models keybindings as priority-ordered, focus-scoped layers attached to targe
 - `@opentui/keymap/opentui` — OpenTUI adapter
 - `@opentui/keymap/react` — `KeymapProvider`, `useKeymap`, `useBindings`, `useActiveKeys`, `usePendingSequence`, `reactiveMatcherFromStore`
 - `@opentui/keymap/solid` — `KeymapProvider`, `useKeymap`, `useKeymapSelector`, `useBindings`, `reactiveMatcherFromSignal`
+- `@opentui/keymap/svelte` — `provideKeymap`, `useKeymap`, `useKeymapSelector`, `useBindings`, `reactiveMatcher` (a rune module for `@opentui/svelte` apps; see below)
 - `@opentui/keymap/extras` — helpers for cheat-sheet UIs (`createBindingLookup`, `commandBindings`, `formatCommandBindings`)
 
 ## Usage
@@ -103,3 +104,36 @@ bun src/keymap-benchmark.ts
 ```
 
 The HTML demo lives in the docs app at `/demos/keymap-html/` under `packages/web`.
+
+## Svelte
+
+`@opentui/keymap/svelte` is a rune module, which the Svelte plugin of an `@opentui/svelte` app compiles. It mirrors
+the Solid binding, except that a component provides the keymap through context, since Svelte has no component that
+provides context from a prop:
+
+```svelte
+<script lang="ts">
+  import { registerDefaultKeys } from "@opentui/keymap/addons"
+  import { createOpenTuiKeymap } from "@opentui/keymap/opentui"
+  import { provideKeymap, useBindings, useKeymapSelector } from "@opentui/keymap/svelte"
+  import { useRenderer } from "@opentui/svelte"
+
+  const renderer = useRenderer()
+  const keymap = createOpenTuiKeymap(renderer)
+  registerDefaultKeys(keymap)
+  keymap.registerLayer({ commands: [{ name: "quit", run: () => renderer.destroy() }] })
+  provideKeymap(keymap)
+
+  useBindings(() => ({ bindings: [{ key: "q", cmd: "quit" }] }))
+  const activeKeys = useKeymapSelector((current) => current.getActiveKeys())
+</script>
+
+<text>{activeKeys.current.length} keys active</text>
+```
+
+- `useKeymapSelector` returns `{ current }`, which updates after each keymap state change.
+- `useBindings` takes a function. It replaces its layer when state that function reads changes, and removes it when
+  the component is destroyed.
+- For local bindings, pass a `target` function that reads a `bind:ref`.
+- `reactiveMatcher(() => value)` turns reactive state into a `ReactiveMatcher`.
+
