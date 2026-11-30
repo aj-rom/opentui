@@ -69,6 +69,8 @@ if printf '%s\n' "$files" | grep -Eq '^packages/solid/'; then
 fi
 if printf '%s\n' "$files" | grep -Eq '^packages/svelte/'; then
     svelte=true
+    # Keymap's Svelte binding tests run on @opentui/svelte.
+    keymap=true
 fi
 if printf '%s\n' "$files" | grep -Eq '^packages/keymap/'; then
     keymap=true
