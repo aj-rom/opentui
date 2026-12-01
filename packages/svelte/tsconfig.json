@@ -16,5 +16,5 @@
     "noImplicitOverride": true,
     "types": ["bun", "node"]
   },
-  "include": ["index.ts", "src/**/*", "scripts/**/*", "tests/**/*"]
+  "include": ["index.ts", "src/**/*", "scripts/**/*", "tests/**/*", "examples/**/*"]
 }

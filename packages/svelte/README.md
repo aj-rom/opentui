@@ -381,6 +381,15 @@ which Svelte's spread drops unless their name starts with `on`:
 <gauge {...style} {...rest} {@attach attachRef} {@attach forwardFunctionProps(rest)}></gauge>
 ```
 
+## Examples
+
+`examples/` holds a menu of small apps: a counter, an input form, and a scroll box of 1000 rows. From
+`packages/svelte`:
+
+```bash
+bun examples/index.ts
+```
+
 ## Development
 
 From `packages/svelte`:
