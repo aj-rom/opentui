@@ -63,6 +63,23 @@ Both runtime-plugin support paths publish Node.js stubs that throw during import
 
 `preload`, `bun-plugin`, and both runtime-plugin support paths publish Node.js stubs that throw during import. The Solid compiler selects the JSX paths.
 
+## `@opentui/svelte`
+
+The package is experimental and is not published yet.
+
+| Entry point                                        | Runtime           | Purpose                                                                                         | Workflow                                               |
+| -------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `@opentui/svelte`                                  | Bun and Node.js   | `render()`, `testRender()`, hooks, scrollback writers, plugin slots, slot trees, and `extend()` | [Svelte bindings](/docs/bindings/svelte)               |
+| `@opentui/svelte/components`                       | Bun and Node.js   | Typed wrapper components, `Portal`, `forwardFunctionProps()`, and `WrapperProps`                | [Svelte bindings](/docs/bindings/svelte)               |
+| `@opentui/svelte/renderer`                         | Compiler selected | Custom renderer that compiled components import                                                 | [Svelte bindings](/docs/bindings/svelte)               |
+| `@opentui/svelte/preload`                          | Bun only          | Preload that compiles Svelte files and selects Svelte's client runtime                          | [Svelte bindings](/docs/bindings/svelte)               |
+| `@opentui/svelte/bun-plugin`                       | Bun only          | Svelte compile plugin for `Bun.build()` and `Bun.plugin()`                                      | [Svelte bindings](/docs/bindings/svelte#bundling)      |
+| `@opentui/svelte/node-hook`                        | Node.js           | Module hook that adds the resolve condition and compiles Svelte files                           | [Svelte bindings](/docs/bindings/svelte#nodejs)        |
+| `@opentui/svelte/runtime-plugin-support`           | Bun only          | Install Svelte compilation and runtime-module support as an import side effect                  | [Runtime module loading](/docs/extend/runtime-plugins) |
+| `@opentui/svelte/runtime-plugin-support/configure` | Bun only          | Configure Svelte runtime support without import-time installation                               | [Runtime module loading](/docs/extend/runtime-plugins) |
+
+The compiler option `experimental.customRenderer` selects `/renderer`. Application code does not import it directly.
+
 ## `@opentui/keymap`
 
 | Entry point                       | Runtime                  | Purpose                                                                                    | Workflow                                               |
@@ -77,6 +94,7 @@ Both runtime-plugin support paths publish Node.js stubs that throw during import
 | `@opentui/keymap/opentui`         | Bun and Node.js          | `CliRenderer` and `Renderable` host adapter, plus bare or default OpenTUI keymap factories | [Keymap hosts](/docs/keymap/hosts)                     |
 | `@opentui/keymap/react`           | OpenTUI React            | Provider, hooks, and store-backed reactive matcher                                         | [React keymap integration](/docs/keymap/react)         |
 | `@opentui/keymap/solid`           | OpenTUI Solid            | Provider, hooks, selector, and signal-backed reactive matcher                              | [Solid keymap integration](/docs/keymap/solid)         |
+| `@opentui/keymap/svelte`          | OpenTUI Svelte           | Context provider, hooks, selector, and rune-backed reactive matcher                        | [Svelte keymap integration](/docs/keymap/svelte)       |
 | `@opentui/keymap/runtime-modules` | Bun runtime loading      | Runtime-module map for the root, extras, addons, adapters, and lazy framework bindings     | [Runtime module loading](/docs/extend/runtime-plugins) |
 
 Adapter entry points do not re-export the shared engine. Import `Keymap`, stringifiers, and shared types from the root.

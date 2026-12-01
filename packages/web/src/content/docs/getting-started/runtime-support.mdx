@@ -126,15 +126,16 @@ Read [Environment variables](/docs/reference/env-vars#otui_asset_root) for the e
 
 ## Package requirements
 
-| Package           | Runtime dependency                                          | Current Node.js acceptance evidence                                                       |
-| ----------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `@opentui/core`   | `web-tree-sitter` 0.25.10                                   | Source lane on macOS arm64, Linux x64, and Windows x64. Packed and SEA lanes on Linux x64 |
-| `@opentui/react`  | React 19.2.0 or later                                       | No dedicated Node.js CI lane                                                              |
-| `@opentui/solid`  | Solid 1.x from 1.9.12 (`^1.9.12`); latest 1.9.x recommended | Source and packed lanes on Linux x64                                                      |
-| `@opentui/keymap` | Core, with optional React or Solid peers for their adapters | Packed Node.js lane on Linux x64                                                          |
-| `@opentui/qrcode` | Core, with optional React or Solid peers for their adapters | No dedicated Node.js CI lane                                                              |
-| `@opentui/three`  | Three 0.177.0, `bun-webgpu` 0.1.7, Rapier, and Planck       | Bun-only                                                                                  |
-| `@opentui/ssh`    | `ssh2` `^1.16.0`, plus its Core peer                        | Packed Node.js lane on Linux x64 with packed Core and native packages                     |
+| Package           | Runtime dependency                                                   | Current Node.js acceptance evidence                                                       |
+| ----------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `@opentui/core`   | `web-tree-sitter` 0.25.10                                            | Source lane on macOS arm64, Linux x64, and Windows x64. Packed and SEA lanes on Linux x64 |
+| `@opentui/react`  | React 19.2.0 or later                                                | No dedicated Node.js CI lane                                                              |
+| `@opentui/solid`  | Solid 1.x from 1.9.12 (`^1.9.12`); latest 1.9.x recommended          | Source and packed lanes on Linux x64                                                      |
+| `@opentui/svelte` | Svelte 5.59.x (`>=5.59.2 <5.60.0`); experimental and unpublished     | Source and packed lanes on Linux x64                                                      |
+| `@opentui/keymap` | Core, with optional React, Solid, or Svelte peers for their adapters | Packed Node.js lane on Linux x64                                                          |
+| `@opentui/qrcode` | Core, with optional React or Solid peers for their adapters          | No dedicated Node.js CI lane                                                              |
+| `@opentui/three`  | Three 0.177.0, `bun-webgpu` 0.1.7, Rapier, and Planck                | Bun-only                                                                                  |
+| `@opentui/ssh`    | `ssh2` `^1.16.0`, plus its Core peer                                 | Packed Node.js lane on Linux x64 with packed Core and native packages                     |
 
 The Three package marks `bun-webgpu`, Rapier, and Planck as optional dependencies, but its root statically imports all
 three. Do not omit optional dependencies from a Three installation.

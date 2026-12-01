@@ -9,19 +9,21 @@ skill:
 # Load plugins and modules at runtime
 
 Runtime module support lets a Bun application load trusted external modules with `import()`. It keeps those modules on
-the host's Core, React, Solid, and related singleton instances. It is Bun-only. It does not discover plugins or define
+the host's Core, React, Solid, Svelte, and related singleton instances. It is Bun-only. It does not discover plugins or define
 plugin slots. [Nested slots](#nested-slots) shows the slot tree for plugins that nest content.
 
 ## Choose one installer
 
-Choose the installer for the API that owns the host application. React and Solid installers already include Core.
+Choose the installer for the API that owns the host application. React, Solid, and Svelte installers already include
+Core.
 Do not install a framework installer and the Core installer in the same process.
 
-| Host  | Side-effect installer                   | Configurable installer                            |
-| ----- | --------------------------------------- | ------------------------------------------------- |
-| Core  | `@opentui/core/runtime-plugin-support`  | `@opentui/core/runtime-plugin-support/configure`  |
-| React | `@opentui/react/runtime-plugin-support` | `@opentui/react/runtime-plugin-support/configure` |
-| Solid | `@opentui/solid/runtime-plugin-support` | `@opentui/solid/runtime-plugin-support/configure` |
+| Host   | Side-effect installer                    | Configurable installer                             |
+| ------ | ---------------------------------------- | -------------------------------------------------- |
+| Core   | `@opentui/core/runtime-plugin-support`   | `@opentui/core/runtime-plugin-support/configure`   |
+| React  | `@opentui/react/runtime-plugin-support`  | `@opentui/react/runtime-plugin-support/configure`  |
+| Solid  | `@opentui/solid/runtime-plugin-support`  | `@opentui/solid/runtime-plugin-support/configure`  |
+| Svelte | `@opentui/svelte/runtime-plugin-support` | `@opentui/svelte/runtime-plugin-support/configure` |
 
 Use the side-effect installer only when the default map is complete:
 
@@ -134,9 +136,9 @@ Call `plugin()` before the first external import that needs the map.
 
 ## Option and entry types
 
-Core names the shared option type `CreateRuntimePluginOptions`. React and Solid export
-`ReactRuntimePluginSupportOptions` and `SolidRuntimePluginSupportOptions`. No package exports the documentation alias
-below. It shows the exact shared shape of all three installer option types:
+Core names the shared option type `CreateRuntimePluginOptions`. React, Solid, and Svelte export
+`ReactRuntimePluginSupportOptions`, `SolidRuntimePluginSupportOptions`, and `SvelteRuntimePluginSupportOptions`. No
+package exports the documentation alias below. It shows the exact shared shape of all four installer option types:
 
 ```typescript
 type RuntimeModuleExports = Record<string, unknown>
@@ -169,15 +171,18 @@ Both rewrite options apply to files under `node_modules`. `nodeModulesRuntimeSpe
 
 Every installer maps `@opentui/core` and `@opentui/core/testing`. The testing entry uses an asynchronous loader.
 
-| Installer or map                  | Additional exact specifiers                                                                                                                                                                                                                  |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React installer                   | `@opentui/react`, `@opentui/react/jsx-runtime`, `@opentui/react/jsx-dev-runtime`, `react`, `react/jsx-runtime`, `react/jsx-dev-runtime`                                                                                                      |
-| Solid installer                   | `@opentui/solid`, `@opentui/solid/components`, `@opentui/solid/jsx-runtime`, `@opentui/solid/jsx-dev-runtime`, `solid-js`, `solid-js/store`                                                                                                  |
-| `@opentui/three/runtime-modules`  | `@opentui/three`                                                                                                                                                                                                                             |
-| `@opentui/keymap/runtime-modules` | `@opentui/keymap`, `@opentui/keymap/extras`, `@opentui/keymap/extras/graph`, `@opentui/keymap/addons`, `@opentui/keymap/addons/opentui`, `@opentui/keymap/html`, `@opentui/keymap/opentui`, `@opentui/keymap/react`, `@opentui/keymap/solid` |
+| Installer or map                  | Additional exact specifiers                                                                                                                                                                                                                                                               |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React installer                   | `@opentui/react`, `@opentui/react/jsx-runtime`, `@opentui/react/jsx-dev-runtime`, `react`, `react/jsx-runtime`, `react/jsx-dev-runtime`                                                                                                                                                   |
+| Solid installer                   | `@opentui/solid`, `@opentui/solid/components`, `@opentui/solid/jsx-runtime`, `@opentui/solid/jsx-dev-runtime`, `solid-js`, `solid-js/store`                                                                                                                                               |
+| Svelte installer                  | `@opentui/svelte`, `@opentui/svelte/components`, `@opentui/svelte/renderer`, `svelte`, `svelte/internal/client`, `svelte/internal/disclose-version`, `svelte/internal/flags/custom-renderer`, `svelte/attachments`, `svelte/easing`, `svelte/events`, `svelte/reactivity`, `svelte/store` |
+| `@opentui/three/runtime-modules`  | `@opentui/three`                                                                                                                                                                                                                                                                          |
+| `@opentui/keymap/runtime-modules` | `@opentui/keymap`, `@opentui/keymap/extras`, `@opentui/keymap/extras/graph`, `@opentui/keymap/addons`, `@opentui/keymap/addons/opentui`, `@opentui/keymap/html`, `@opentui/keymap/opentui`, `@opentui/keymap/react`, `@opentui/keymap/solid`                                              |
 
 The Keymap React and Solid entries use lazy loaders. The Keymap map omits `@opentui/keymap/testing` and
 `@opentui/keymap/runtime-modules`.
+
+The Svelte installer loads its modules eagerly. It does not map `svelte/motion`, which reads `window` when it loads.
 
 The Three.js map does not map `three`, `three/webgpu`, or `three/tsl`. A plugin that imports those specifiers needs its
 own deployable dependency or an explicit host map.
@@ -199,8 +204,8 @@ entry returns `false`. It does not replace the installed entry. Build the comple
 Arrays and sets passed to `preserve` are compared as specifier sets, and an empty list counts as no `preserve` option.
 Predicates are compared by reference.
 
-Core, React, and Solid use separate installation guards. Their guards do not prevent you from stacking different host
-installers. Choose one installer to avoid competing maps for the same singleton specifiers.
+Core, React, and Solid use separate installation guards. The Svelte installer uses Core's guard. The guards do not
+prevent you from stacking different host installers. Choose one installer to avoid competing maps for the same singleton specifiers.
 
 ## Rewriting behavior
 
@@ -236,6 +241,12 @@ JSX with Solid universal semantics and rewrites mapped imports to virtual IDs.
 
 The Solid transform excludes every path under `node_modules`. Publish plugin packages there as precompiled ESM. A
 package that ships uncompiled Solid JSX or TSX under `node_modules` does not receive the Solid JSX transform.
+
+## Svelte compilation
+
+The Svelte installer also compiles `.svelte`, `.svelte.js`, and `.svelte.ts` files, including files under
+`node_modules`. A plugin can publish uncompiled Svelte components. They compile against the host's renderer and
+Svelte runtime, and their imports of mapped specifiers resolve to the host's modules.
 
 ## Executables and sidecars
 
@@ -283,7 +294,8 @@ and keeps its place, for a reload. `owner.remove()` forgets the owner.
 owner's claims in one change, and a claim object that already shows keeps its mount. `stage.dispose()` drops a stage
 whose setup failed. Nothing it held shows.
 
-Solid and React bind a tree to a `<Slot>` component with `createTreeSlot()`. A slot renders `before`, then the
+Solid and React bind a tree to a `<Slot>` component with `createTreeSlot()`. Svelte renders it with `<TreeSlot>`;
+see [Svelte slot trees](/docs/plugins/svelte#slot-trees). A slot renders `before`, then the
 `replace` claim or `prepend`, its children and `append`, then `after`. Each claim renders in its own error boundary.
 A failure calls the tree's `onError` with `phase: "render"` and shows the placeholder. A placeholder that fails reports
 `phase: "placeholder"`. Slot inputs are objects, and a claim reads the slot's current input.

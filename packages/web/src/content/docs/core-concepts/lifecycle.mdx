@@ -217,6 +217,12 @@ try {
 
 If Solid creates the renderer from a config object, application code can get it through `useRenderer()` and destroy it during shutdown. See [Solid bindings](/docs/bindings/solid#lifecycle-and-cleanup).
 
+### Svelte
+
+The Svelte `render(component, props?, rendererOrConfig?)` function resolves after the component mounts and its effects run. It returns `unmount()`, which removes the component and leaves the renderer running. Renderer destruction unmounts the component and runs `onDestroy` callbacks and effect teardowns.
+
+If mounting throws, `render()` unmounts the component, destroys a renderer that it created, and rethrows the error. A renderer that you pass stays yours to destroy. See [Svelte bindings](/docs/bindings/svelte#lifecycle-and-cleanup).
+
 ## Services and registrations
 
 ### Clipboard

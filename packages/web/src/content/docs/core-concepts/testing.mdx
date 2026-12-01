@@ -15,7 +15,7 @@ Test the smallest observable boundary that can fail:
 1. Test parsers, state transitions, and other pure logic without a renderer.
 2. Use `createTestRenderer()` for renderable interaction, frame text, styled spans, and native cell updates.
 3. Test destruction, setup failure, partial initialization, and repeated cleanup for every resource owner.
-4. Use the React or Solid test utility when framework effects and reconciliation are part of the behavior.
+4. Use the React, Solid, or Svelte test utility when framework effects and reconciliation are part of the behavior.
 5. Use `@opentui/keymap/testing` for Keymap layers, addons, focus, dispatch, and diagnostics without a terminal renderer.
 
 `@opentui/core/testing` creates a real `CliRenderer`. Its native Session encodes each frame. The default setup sends those bytes to an in-memory sink that discards them, so it does not write frames to the host terminal. The package also has input, mouse, clock, capability, Tree-sitter, spy, and frame-recording helpers.
@@ -335,6 +335,8 @@ Each `RecordedFrame` contains `frame`, an elapsed `timestamp` from `rec()`, a ze
 React exports `testRender(node, options)` from `@opentui/react/test-utils`. The options object is required. It mounts with React `act()` and returns the Core `TestRendererSetup`. Renderer destruction unmounts the React root. See [React testing](/docs/bindings/react#testing).
 
 Solid exports `testRender(node, options?)` from `@opentui/solid`. It mounts a Solid root and returns the Core setup. Renderer destruction disposes the root and runs Solid cleanup. See [Solid testing](/docs/bindings/solid#testing).
+
+Svelte exports `testRender(component, props?, options?)` from `@opentui/svelte`. It mounts the component and returns the Core setup with `exports` and `unmount()`. Renderer destruction unmounts the component. Call `flushSync()` from `svelte` before `renderOnce()` to apply pending state. See [Svelte testing](/docs/bindings/svelte#testing).
 
 ## Keymap tests
 

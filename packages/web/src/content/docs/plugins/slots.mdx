@@ -16,6 +16,7 @@ This page owns the shared registry, slot, contribution, mode, and error model. U
 - [Core plugin slots](/docs/plugins/core) use `BaseRenderable` nodes.
 - [React plugin slots](/docs/plugins/react) use `ReactNode` values.
 - [Solid plugin slots](/docs/plugins/solid) use `JSX.Element` values.
+- [Svelte plugin slots](/docs/plugins/svelte) use Svelte components.
 
 Slots do not discover packages, read manifests, sandbox code, grant permissions, or manage a complete application
 plugin lifecycle. Runtime module loading is a separate concern. See
@@ -247,3 +248,4 @@ The `reportPluginError` method accepts a `PluginErrorReport`:
 - [Core plugin slots](/docs/plugins/core) define Core node ownership and managed contributions.
 - [React plugin slots](/docs/plugins/react) define React reconciliation and failure boundaries.
 - [Solid plugin slots](/docs/plugins/solid) define Solid ownership and disposal.
+- [Svelte plugin slots](/docs/plugins/svelte) define Svelte contributions and disposal.
