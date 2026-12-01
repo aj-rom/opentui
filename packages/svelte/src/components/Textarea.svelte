@@ -2,9 +2,9 @@
   import type { TextareaOptions, TextareaRenderable } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
   import { forwardFunctionProps } from "./forward.js"
-  import type { WrapperProps } from "./types.js"
+  import type { FocusableWrapperProps } from "./types.js"
 
-  let { ref = $bindable(), style, ...rest }: WrapperProps<TextareaOptions, TextareaRenderable> = $props()
+  let { ref = $bindable(), style, ...rest }: FocusableWrapperProps<TextareaOptions, TextareaRenderable> = $props()
 
   const attachRef = (node: SvelteElement) => {
     ref = node.renderable as TextareaRenderable

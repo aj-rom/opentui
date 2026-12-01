@@ -2,9 +2,9 @@
   import type { TabSelectRenderableOptions, TabSelectRenderable, TabSelectOption } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
   import { forwardFunctionProps } from "./forward.js"
-  import type { WrapperProps } from "./types.js"
+  import type { FocusableWrapperProps } from "./types.js"
 
-  type Props = WrapperProps<TabSelectRenderableOptions, TabSelectRenderable> & {
+  type Props = FocusableWrapperProps<TabSelectRenderableOptions, TabSelectRenderable> & {
     /** Bind with `bind:selectedIndex` to follow the highlighted option. */
     selectedIndex?: number
     onChange?: (index: number, option: TabSelectOption | null) => void

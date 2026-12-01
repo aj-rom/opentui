@@ -2,9 +2,9 @@
   import type { InputRenderable, InputRenderableOptions } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
   import { forwardFunctionProps } from "./forward.js"
-  import type { WrapperProps } from "./types.js"
+  import type { FocusableWrapperProps } from "./types.js"
 
-  type Props = WrapperProps<InputRenderableOptions, InputRenderable> & {
+  type Props = FocusableWrapperProps<InputRenderableOptions, InputRenderable> & {
     /** Bind with `bind:value` to keep it in step with what the user types. */
     value?: string
     onInput?: (value: string) => void

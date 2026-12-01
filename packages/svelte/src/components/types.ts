@@ -8,3 +8,11 @@ export type WrapperProps<TOptions, TRenderable extends BaseRenderable> = Partial
   ref?: TRenderable
   children?: Snippet
 }
+
+/** Props of a wrapper for a focusable renderable, which focuses it while `focused` is true. */
+export type FocusableWrapperProps<TOptions, TRenderable extends BaseRenderable> = WrapperProps<
+  TOptions,
+  TRenderable
+> & {
+  focused?: boolean
+}

@@ -146,7 +146,7 @@ import { Box, Input } from "@opentui/svelte/components"
 import { render, useKeyboard } from "@opentui/svelte"
 
 export const box: ComponentProps<typeof Box> = { width: 3, border: true, style: { flexDirection: "column" } }
-export const input: ComponentProps<typeof Input> = { value: "", onInput: (value: string) => value.length }
+export const input: ComponentProps<typeof Input> = { value: "", focused: true, onInput: (value: string) => value.length }
 // @ts-expect-error width takes a number, a percentage or "auto"
 export const wrongBox: ComponentProps<typeof Box> = { width: true }
 export const ref: BoxRenderable | undefined = box.ref

@@ -2,9 +2,9 @@
   import type { LineNumberOptions, LineNumberRenderable } from "@opentui/core"
   import type { SvelteElement } from "../nodes.js"
   import { forwardFunctionProps } from "./forward.js"
-  import type { WrapperProps } from "./types.js"
+  import type { FocusableWrapperProps } from "./types.js"
 
-  let { ref = $bindable(), style, children, ...rest }: WrapperProps<LineNumberOptions, LineNumberRenderable> = $props()
+  let { ref = $bindable(), style, children, ...rest }: FocusableWrapperProps<LineNumberOptions, LineNumberRenderable> = $props()
 
   const attachRef = (node: SvelteElement) => {
     ref = node.renderable as LineNumberRenderable
