@@ -1,0 +1,176 @@
+---
+title: Svelte keymap integration
+description: Register OpenTUI key bindings and read Keymap state from Svelte
+---
+
+# Svelte keymap integration
+
+`@opentui/keymap/svelte` puts a pre-created OpenTUI keymap in Svelte context and connects keymap state to Svelte
+runes.
+
+These bindings require `Keymap<Renderable, KeyEvent>` from `@opentui/keymap/opentui`. The entry point is a rune
+module, which the Svelte plugin of an `@opentui/svelte` app compiles. It needs `svelte` 5.59.x as a peer.
+
+Read [Svelte bindings](/docs/bindings/svelte) for OpenTUI Svelte setup.
+Read [Keymap hosts](/docs/keymap/hosts) for keymap construction.
+
+## Exports
+
+The entry point exports these runtime values:
+
+| Export                              | Purpose                                                  |
+| ----------------------------------- | -------------------------------------------------------- |
+| `provideKeymap(keymap)`             | Put an existing OpenTUI keymap in Svelte context.        |
+| `useKeymap()`                       | Read that keymap.                                        |
+| `useKeymapSelector(selector)`       | Derive a reactive `{ current }` value from keymap state. |
+| `useBindings(createLayer)`          | Register a layer while the component is mounted.         |
+| `reactiveMatcher(read, predicate?)` | Adapt reactive state to `ReactiveMatcher`.               |
+
+It also exports these types:
+
+| Type                             | Purpose                                                               |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `UseBindingsTarget<TRenderable>` | Target function that can return a renderable, `null`, or `undefined`. |
+| `UseBindingsLayer<TRenderable>`  | Layer shape with a target function.                                   |
+
+## Basic setup
+
+```svelte
+<!-- App.svelte -->
+<script lang="ts">
+  import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui"
+  import { provideKeymap, useBindings } from "@opentui/keymap/svelte"
+  import { useRenderer } from "@opentui/svelte"
+
+  const renderer = useRenderer()
+  provideKeymap(createDefaultOpenTuiKeymap(renderer))
+
+  useBindings(() => ({
+    commands: [{ name: "app.quit", run: () => renderer.destroy() }],
+    bindings: [{ key: "q", cmd: "app.quit" }],
+  }))
+</script>
+
+<text>Press q to quit</text>
+```
+
+The default OpenTUI factory installs the parser and standard field addons. `provideKeymap()` does not add features and
+does not own renderer cleanup.
+
+## Provide the keymap
+
+Call `provideKeymap(keymap)` while a component initializes. It makes the keymap available to that component and its
+descendants. It replaces Solid's `<KeymapProvider>`, because a Svelte component cannot provide context from a prop.
+
+`useKeymap()` returns the provided keymap. It throws this error when no ancestor provides one:
+
+```text
+Keymap not found. Call provideKeymap() in a parent component.
+```
+
+Keep the keymap instance stable for the component's lifetime.
+
+## `useBindings()`
+
+`useBindings(createLayer)` runs the layer factory in an `$effect`. State that the factory reads becomes a dependency.
+When that state changes, the hook replaces its layer with the new result. The hook removes the layer when the
+component is destroyed.
+
+The hook shares the layer replacement of the [Solid integration](/docs/keymap/solid#usebindings): one `state` change
+per replacement, the hook's position among layers of the same priority, and kept registrations for layers that differ
+only in their functions.
+
+Svelte replaces the Core `target` value with a target function. Read a `bind:ref` in it:
+
+| Shape             | Required fields                          | Behavior                                 |
+| ----------------- | ---------------------------------------- | ---------------------------------------- |
+| Global            | No `target` or `targetMode`              | Register a global layer.                 |
+| Local descendants | `target` function                        | Default to `targetMode: "focus-within"`. |
+| Local exact focus | `target` function, `targetMode: "focus"` | Match only the exact focused renderable. |
+
+```svelte
+<script lang="ts">
+  import type { BoxRenderable } from "@opentui/core"
+  import { useBindings } from "@opentui/keymap/svelte"
+  import { Box } from "@opentui/svelte/components"
+
+  let panel = $state<BoxRenderable>()
+
+  useBindings(() => ({
+    target: () => panel,
+    commands: [{ name: "panel.close", run: () => panel?.blur() }],
+    bindings: [{ key: "escape", cmd: "panel.close" }],
+  }))
+</script>
+
+<Box bind:ref={panel} focusable border />
+```
+
+If the target function returns `null` or `undefined`, the hook registers nothing until it returns a renderable.
+
+Passing `targetMode` without a target function throws:
+
+```text
+useBindings local bindings need a target accessor
+```
+
+## `useKeymapSelector()`
+
+`useKeymapSelector(selector)` returns an object with a `current` property. Read `current` in markup or an effect.
+
+```svelte
+<script lang="ts">
+  import { useKeymapSelector } from "@opentui/keymap/svelte"
+
+  const activeKeys = useKeymapSelector((keymap) => keymap.getActiveKeys({ includeMetadata: true }))
+  const pending = useKeymapSelector((keymap) => keymap.getPendingSequence())
+</script>
+
+<text>{activeKeys.current.length} keys active, {pending.current.length} pending</text>
+```
+
+The selector runs again after each batched `state` event while `current` is read. If the host is destroyed during an
+update, the selector keeps its previous value for the host-destroyed error. It throws if no previous value exists.
+
+Use selectors for key hints, command lists, leader prompts, status text, and other derived views.
+The [Core keymap API](/docs/keymap/core) defines query results and state timing.
+
+## Reactive matchers
+
+`reactiveMatcher(read, predicate?)` converts reactive state to `ReactiveMatcher`. Without a predicate, it converts the
+value to `boolean`.
+
+```svelte
+<script lang="ts">
+  import { reactiveMatcher, useBindings } from "@opentui/keymap/svelte"
+
+  let mode = $state<"normal" | "insert">("normal")
+
+  useBindings(() => ({
+    enabled: reactiveMatcher(
+      () => mode,
+      (value) => value === "normal",
+    ),
+    bindings: [{ key: "x", cmd: "editor.delete-line" }],
+  }))
+</script>
+```
+
+The matcher creates an effect root for each subscription. Disposing the keymap layer destroys that root and stops
+updates.
+
+## Test the integration
+
+Use `createTestRenderer()` for rendering and input. Create the OpenTUI keymap from its renderer, render a component
+that provides it, and drive `mockInput`. Call `flushSync()` from `svelte` after a state change and before you assert.
+
+Use `@opentui/keymap/testing` for host-independent addon tests.
+See [Testing](/docs/core-concepts/testing) for renderer cleanup and input helpers.
+
+## Related pages
+
+- [Svelte bindings](/docs/bindings/svelte)
+- [Solid keymap integration](/docs/keymap/solid)
+- [Keymap hosts](/docs/keymap/hosts)
+- [Core keymap API](/docs/keymap/core)
+- [Testing](/docs/core-concepts/testing)

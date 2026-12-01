@@ -136,4 +136,3 @@ provides context from a prop:
   the component is destroyed.
 - For local bindings, pass a `target` function that reads a `bind:ref`.
 - `reactiveMatcher(() => value)` turns reactive state into a `ReactiveMatcher`.
-

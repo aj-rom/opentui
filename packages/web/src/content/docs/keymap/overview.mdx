@@ -107,10 +107,11 @@ an application needs to manage those key bindings centrally.
 The [Hosts](/docs/keymap/hosts) page defines `KeymapHost` and the built-in OpenTUI and HTML adapters.
 Hosts supply focus, hierarchy, key events, metadata, and lifecycle signals.
 
-React and Solid do not create a keymap. Their providers consume a pre-created OpenTUI keymap and expose reactive state:
+React, Solid, and Svelte do not create a keymap. Their providers consume a pre-created OpenTUI keymap and expose reactive state:
 
 - [React keymap integration](/docs/keymap/react) supplies React context and hooks.
 - [Solid keymap integration](/docs/keymap/solid) supplies Solid context, selectors, and hooks.
+- [Svelte keymap integration](/docs/keymap/svelte) supplies Svelte context, selectors, and hooks.
 
 ## Add features
 
@@ -126,5 +127,6 @@ OpenTUI integrations through public registration APIs.
 - [Core keymap API](/docs/keymap/core)
 - [React keymap integration](/docs/keymap/react)
 - [Solid keymap integration](/docs/keymap/solid)
+- [Svelte keymap integration](/docs/keymap/svelte)
 - [Built-in keymap addons](/docs/keymap/addons)
 - [Custom keymap addons](/docs/keymap/custom-addons)
