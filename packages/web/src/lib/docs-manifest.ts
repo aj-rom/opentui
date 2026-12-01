@@ -153,15 +153,15 @@ function page(
   }
 }
 
-/* The Rust guide sits under React and Solid in the Bindings section, behind
- * its own group label. */
+/* The Rust guide sits under React, Solid, and Svelte in the Bindings section,
+ * behind its own group label. */
 function rust(
   navOrder: number,
   navTitle: string,
   pageType: DocPageType,
   options: DocManifestOptions = {},
 ): DocManifestEntry {
-  return page("bindings", navOrder + 2, navTitle, pageType, {
+  return page("bindings", navOrder + 3, navTitle, pageType, {
     group: "Rust",
     packages: ["opentui"],
     availability: NOT_APPLICABLE,
@@ -208,6 +208,13 @@ export const DOC_MANIFEST = {
     availability: { core: "Use the Core API", react: "Use the React bindings", solid: "Built in" },
     searchSymbols: ["render", "useRenderer", "useKeyboard", "useTimeline"],
     related: ["bindings/react", "components/text", "keymap/solid", "plugins/solid"],
+  }),
+  "bindings/svelte": page("bindings", 3, "Svelte", "framework-guide", {
+    packages: ["@opentui/svelte"],
+    status: "Experimental",
+    availability: { core: "Use the Core API", react: "Use the React bindings", solid: "Use the Solid bindings" },
+    searchSymbols: ["render", "useRenderer", "useKeyboard", "useTimeline", "bind:ref", "$state"],
+    related: ["bindings/solid", "components/text", "keymap/svelte", "plugins/svelte"],
   }),
 
   "bindings/rust/overview": rust(1, "Overview", "framework-guide", {
@@ -720,9 +727,16 @@ export const DOC_MANIFEST = {
     searchSymbols: ["PluginSlot"],
     related: ["plugins/slots", "bindings/solid"],
   }),
-  "extend/runtime-plugins": page("plugin-slots", 5, "Load at runtime", "task-guide", {
+  "plugins/svelte": page("plugin-slots", 5, "Svelte", "extension-subsystem", {
+    packages: ["@opentui/svelte"],
+    status: "Experimental",
+    availability: { core: "Use Core plugin slots", react: "Use React plugin slots", solid: "Use Solid plugin slots" },
+    searchSymbols: ["createSvelteSlotRegistry", "Slot", "TreeSlot", "usePluginContext"],
+    related: ["plugins/slots", "bindings/svelte"],
+  }),
+  "extend/runtime-plugins": page("plugin-slots", 6, "Load at runtime", "task-guide", {
     canonicalSection: "Extend / Runtime extensions",
-    packages: ["@opentui/core", "@opentui/react", "@opentui/solid"],
+    packages: ["@opentui/core", "@opentui/react", "@opentui/solid", "@opentui/svelte"],
     availability: FRAMEWORKS,
     runtimes: ["Bun"],
     searchSymbols: ["RuntimePlugin", "installRuntimePluginSupport", "Bun.plugin"],
@@ -762,13 +776,23 @@ export const DOC_MANIFEST = {
     searchSymbols: ["KeymapProvider", "useKeymap", "useKeymapState"],
     related: ["bindings/solid", "keymap/overview"],
   }),
-  "keymap/addons": page("keymap", 6, "Built-in addons", "reference", {
+  "keymap/svelte": page("keymap", 6, "Svelte", "framework-guide", {
+    packages: ["@opentui/keymap"],
+    availability: {
+      core: "Use the Core engine",
+      react: "Use the React integration",
+      solid: "Use the Solid integration",
+    },
+    searchSymbols: ["provideKeymap", "useKeymap", "useKeymapSelector", "useBindings", "reactiveMatcher"],
+    related: ["bindings/svelte", "keymap/overview"],
+  }),
+  "keymap/addons": page("keymap", 7, "Built-in addons", "reference", {
     packages: ["@opentui/keymap"],
     availability: FRAMEWORKS,
     searchSymbols: ["vim", "emacs", "tmux"],
     related: ["keymap/overview", "keymap/custom-addons"],
   }),
-  "keymap/custom-addons": page("keymap", 7, "Custom addons", "extension-subsystem", {
+  "keymap/custom-addons": page("keymap", 8, "Custom addons", "extension-subsystem", {
     packages: ["@opentui/keymap"],
     availability: FRAMEWORKS,
     searchSymbols: ["KeymapAddon", "ExtensionCallback"],
@@ -1043,6 +1067,11 @@ export const DOC_LEARNING_SEQUENCES: DocLearningSequence[] = [
     ],
   },
   {
+    id: "svelte",
+    title: "Svelte learning path",
+    pages: ["bindings/svelte", "components", "keymap/svelte", "plugins/svelte", "core-concepts/testing"],
+  },
+  {
     id: "rust",
     title: "Rust learning path",
     pages: [
@@ -1069,6 +1098,7 @@ export const DOC_LEARNING_SEQUENCES: DocLearningSequence[] = [
       "keymap/core",
       "keymap/react",
       "keymap/solid",
+      "keymap/svelte",
       "keymap/addons",
       "keymap/custom-addons",
     ],

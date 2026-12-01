@@ -19,7 +19,7 @@ import { buildDocsIndex } from "../src/lib/docs-index"
 const REPO_ROOT = join(import.meta.dir, "../../..")
 const DOCS_DIR = join(import.meta.dir, "../src/content/docs")
 const TEST_DIR = "/tmp/opentui-doc-verify"
-const WORKSPACE_PACKAGE_DIRS = ["core", "keymap", "qrcode", "react", "solid", "ssh", "three"] as const
+const WORKSPACE_PACKAGE_DIRS = ["core", "keymap", "qrcode", "react", "solid", "ssh", "svelte", "three"] as const
 const TYPESCRIPT_CLI = join(import.meta.dir, "../node_modules/typescript/bin/tsc")
 const KNOWN_WORKSPACE_DIAGNOSTICS = [
   /packages\/react\/src\/reconciler\/(?:host-config|reconciler)\.ts.*error TS2307: Cannot find module 'react-reconciler\/constants'/,
@@ -350,6 +350,7 @@ async function setupTestEnv(): Promise<boolean> {
   }
   await symlink(join(REPO_ROOT, "packages/react/node_modules/react"), join(TEST_DIR, "node_modules/react"), "dir")
   await symlink(join(REPO_ROOT, "packages/solid/node_modules/solid-js"), join(TEST_DIR, "node_modules/solid-js"), "dir")
+  await symlink(join(REPO_ROOT, "packages/svelte/node_modules/svelte"), join(TEST_DIR, "node_modules/svelte"), "dir")
   const typeScope = join(TEST_DIR, "node_modules/@types")
   await mkdir(typeScope, { recursive: true })
   await symlink(join(REPO_ROOT, "packages/core/node_modules/@types/bun"), join(typeScope, "bun"), "dir")

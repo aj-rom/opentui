@@ -1,0 +1,164 @@
+---
+title: Svelte plugin slots
+description: Svelte slot components backed by the shared plugin registry
+---
+
+# Svelte plugin slots
+
+This page shows Svelte integration for plugin slots.
+
+Use Svelte slots when registered plugins must contribute Svelte components to host-defined regions. The host owns the
+layout and slot types. Plugins receive only the context and props that the host supplies.
+
+Start with [Plugin slots](/docs/plugins/slots) for the shared registry, mode, ordering, and error model.
+
+## What Svelte adds
+
+- `createSvelteSlotRegistry(renderer, context, options?)`: Creates the renderer's registry for Svelte contributions.
+- `Slot`: Renders a slot from its `registry` prop, or from the registry that `provideSlotRegistry()` supplies.
+- `provideSlotRegistry(registry, options?)`: Makes a registry the default for each `<Slot>` below the component.
+- `usePluginContext()`: Returns the registry's context inside a plugin component.
+- `SveltePlugin<TSlots, TContext>`: Describes a plugin that contributes Svelte components.
+
+`createSvelteSlotRegistry` accepts the shared [`SlotRegistryOptions`](/docs/plugins/slots#registry-options). Register
+plugins directly with `registry.register()`.
+
+Svelte hosts use `@opentui/svelte/runtime-plugin-support` when contributions come from Bun runtime-loaded modules.
+See [Load plugins and modules at runtime](/docs/extend/runtime-plugins) for setup and module maps.
+
+## Contributions
+
+A plugin's slot renderer returns one of these values:
+
+- a Svelte component;
+- `{ component, props }`, for data that the component needs beyond the slot's props, such as a label;
+- `null`, to render nothing.
+
+The `<Slot>` renders the component with the slot's props. The renderer runs once per plugin, so the component follows
+prop changes itself.
+
+Plugin output is layout content: renderables, with any text inside its own `<text>`. A plugin cannot know where its
+slot is, so bare text or a span at its top level fails into the placeholder. Do not put a `<Slot>` inside `<text>`.
+
+## Basic usage
+
+```svelte
+<!-- App.svelte -->
+<script lang="ts">
+  import { createSvelteSlotRegistry, provideSlotRegistry, Slot, useRenderer } from "@opentui/svelte"
+  import StatusBar from "./StatusBar.svelte"
+
+  type Slots = { statusbar: { user: string } }
+
+  const registry = createSvelteSlotRegistry<Slots>(useRenderer(), { appName: "svelte-app", version: "1.0.0" })
+  provideSlotRegistry(registry)
+
+  registry.register({ id: "clock-plugin", slots: { statusbar: () => StatusBar } })
+</script>
+
+<Slot name="statusbar" user="sam" mode="replace">
+  <text>fallback-statusbar</text>
+</Slot>
+```
+
+The plugin component receives the slot's props and reads the registry's context with `usePluginContext()`:
+
+```svelte
+<!-- StatusBar.svelte -->
+<script lang="ts">
+  import { usePluginContext } from "@opentui/svelte"
+
+  let { user }: { user: string } = $props()
+  const context = usePluginContext<{ appName: string; version: string }>()
+</script>
+
+<text>{context.appName}:{user}</text>
+```
+
+`provideSlotRegistry()` takes the place of Solid's `createSlot(registry)`. Pass `registry` to the `<Slot>` directly for
+typed slot names and props.
+
+## `<Slot>` props
+
+| Prop                 | Type                                 | Required | Description                                                                                                |
+| -------------------- | ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `registry`           | `SvelteSlotRegistry<Slots, Context>` | no       | Registry to resolve plugins from. Defaults to the provided registry.                                       |
+| `name`               | `keyof Slots`                        | yes      | Which slot to render                                                                                       |
+| `mode`               | `SlotMode`                           | no       | `"append"` (default), `"replace"`, or `"single_winner"`. See [slot modes](/docs/plugins/slots#slot-modes). |
+| `failurePlaceholder` | `Snippet<[PluginErrorEvent]>`        | no       | Placeholder for a plugin that throws. Defaults to the provided placeholder.                                |
+| `children`           | `Snippet`                            | no       | Fallback UI                                                                                                |
+| _remaining_          | `Slots[name]`                        | varies   | Slot-specific props passed to plugin components                                                            |
+
+## Plugin failure placeholders
+
+```svelte
+<Slot name="statusbar" user="sam">
+  {#snippet failurePlaceholder(failure)}
+    <text>plugin-error:{failure.pluginId}:{failure.phase}</text>
+  {/snippet}
+</Slot>
+```
+
+A renderer that throws, or a plugin component that throws while it renders, is reported to the registry's error
+listeners with `phase: "render"` and `source: "svelte"`. The slot renders the placeholder in its place. If the failed
+plugin was the only one shown and no placeholder exists, the slot renders `children`.
+
+A placeholder that throws is reported with `phase: "error_placeholder"`.
+
+## Slot trees
+
+`<TreeSlot>` renders a mounted path of Core's hierarchical `SlotTree`. A claim's `render(input)` returns a component or
+`{ component, props }`. The slot renders it with the path's `input` as props.
+
+The slot renders, in order:
+
+1. the `before` claims;
+2. the `replace` claim, or else the `prepend` claims, the children, and the `append` claims;
+3. the `after` claims.
+
+Each claim mounts once, in its own boundary. A failed claim renders the `placeholder` snippet and is reported to the
+tree's `onError`. A nested `<TreeSlot>` must extend its parent's path.
+
+```svelte
+<script lang="ts">
+  import { SlotTree } from "@opentui/core"
+  import { provideSlotTree, TreeSlot, type SvelteSlotNode } from "@opentui/svelte"
+  import Chip from "./Chip.svelte"
+
+  type Slots = { footer: { user: string }; "footer.status": {} }
+
+  const tree = new SlotTree<SvelteSlotNode, Slots>()
+  tree.owner("plugin").claim({ after: "footer.status", render: () => ({ component: Chip, props: { label: "!" } }) })
+  provideSlotTree(tree)
+</script>
+
+<box flexDirection="row">
+  <TreeSlot path="footer" input={{ user: "ava" }}>
+    <TreeSlot path="footer.status"><text>status</text></TreeSlot>
+  </TreeSlot>
+</box>
+```
+
+`provideSlotTree(tree, { placeholder })` takes the place of Solid's `createTreeSlot(tree, options)`. Pass `tree` to the
+`<TreeSlot>` directly for typed paths and inputs. See [Nested slots](/docs/extend/runtime-plugins#nested-slots) for the claim
+model.
+
+## Lifecycle and disposal
+
+The `<Slot>` subscribes to registry changes while it is mounted. Destroying the slot removes that subscription and
+destroys the plugin components.
+
+When a component registers a plugin, unregister it in `onDestroy`:
+
+```svelte
+<script lang="ts">
+  import { onDestroy } from "svelte"
+
+  const unregister = registry.register({ id: "clock-plugin", slots: { statusbar: () => Clock } })
+  onDestroy(unregister)
+</script>
+```
+
+Unregistration calls the plugin's `dispose` hook. Renderer destruction unmounts the Svelte tree, clears the registry,
+and calls `dispose`. Svelte contributions do not receive Core's `onActivate`, `onDeactivate`, or `onDispose` node
+hooks.

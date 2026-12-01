@@ -68,7 +68,7 @@ describe("documentation index", () => {
     expect(next?.slug).toBe("native/host-io-time")
   })
 
-  test("groups the Rust guide under React and Solid in Bindings", () => {
+  test("groups the Rust guide under React, Solid, and Svelte in Bindings", () => {
     const rust = [
       "bindings/rust",
       "bindings/rust/install",
@@ -86,7 +86,12 @@ describe("documentation index", () => {
     const bindings = index.sections.find((section) => section.id === "bindings")
 
     expect(bindings?.title).toBe("Bindings")
-    expect(bindings?.pages.map((page) => page.slug)).toEqual(["bindings/react", "bindings/solid", ...rust])
+    expect(bindings?.pages.map((page) => page.slug)).toEqual([
+      "bindings/react",
+      "bindings/solid",
+      "bindings/svelte",
+      ...rust,
+    ])
     expect(bindings?.pages.filter((page) => page.group === "Rust").map((page) => page.slug)).toEqual(rust)
     expect(index.pagesBySourceId["bindings/rust/overview"].url).toBe("/docs/bindings/rust")
     expect(index.pagesBySlug["bindings/rust"].title).toBe("Rust")

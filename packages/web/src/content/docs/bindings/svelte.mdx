@@ -1,0 +1,423 @@
+---
+title: Svelte bindings
+description: Build terminal UIs with Svelte 5 and OpenTUI
+---
+
+# Svelte bindings
+
+Use Svelte 5 components and runes to build an OpenTUI application.
+
+`@opentui/svelte` is experimental and is not published to npm yet. It uses Svelte's experimental
+[custom renderer API](https://svelte.dev/docs/svelte/custom-renderers), so it supports only Svelte 5.59.x.
+
+## Requirements
+
+`@opentui/svelte` needs `svelte` 5.59.2 or a later 5.59.x release (`>=5.59.2 <5.60.0`). See
+[Runtime and platform support](/docs/getting-started/runtime-support) for the runtime, operating system, architecture,
+and native renderer matrix.
+
+## Installation
+
+```bash
+bun install svelte@5.59.2 @opentui/svelte
+```
+
+## Setup
+
+### 1. Configure Bun
+
+Add the preload script to `bunfig.toml`:
+
+```toml
+preload = ["@opentui/svelte/preload"]
+```
+
+The preload compiles `.svelte`, `.svelte.js`, and `.svelte.ts` files for OpenTUI. It also makes `svelte` load its
+client runtime instead of its server runtime.
+
+### 2. Create a component
+
+```svelte
+<!-- App.svelte -->
+<script lang="ts">
+  import { Box, Input, Text } from "@opentui/svelte/components"
+
+  let name = $state("")
+</script>
+
+<Box style={{ border: true, padding: 1, flexDirection: "column" }}>
+  <Input bind:value={name} placeholder="Your name" focused width={20} />
+  <Text>Hello {name}</Text>
+</Box>
+```
+
+### 3. Mount it
+
+```ts
+import { render } from "@opentui/svelte"
+import App from "./App.svelte"
+
+await render(App)
+```
+
+Run the app with `bun index.ts`.
+
+### 4. Configure `svelte-check`
+
+Give `svelte-check` the compiler option that the preload uses:
+
+```js
+// svelte.config.js
+export default {
+  compilerOptions: {
+    experimental: { customRenderer: "@opentui/svelte/renderer" },
+  },
+}
+```
+
+## Node.js
+
+Node.js needs the `svelte-custom-renderer` resolve condition and a loader for `.svelte` files and `.svelte.js`
+modules. The Node hook adds both. Run Node.js 26.4.0 or later with `--experimental-ffi`:
+
+{/* docs-lint-disable non-bun-setup-command */}
+
+```bash
+node --experimental-ffi --import @opentui/svelte/node-hook index.js
+```
+
+`@opentui/svelte/preload` and `@opentui/svelte/bun-plugin` are Bun-only. Under Node.js, they throw an error that says
+so.
+
+## Bundling
+
+Pass the plugin to `Bun.build()`. It compiles the components and bundles Svelte's client runtime, so the output runs
+without the preload:
+
+```ts
+import sveltePlugin from "@opentui/svelte/bun-plugin"
+
+await Bun.build({
+  entrypoints: ["./index.ts"],
+  target: "bun",
+  outdir: "./build",
+  plugins: [sveltePlugin()],
+})
+```
+
+## Components
+
+`@opentui/svelte/components` exports a typed component for each Core renderable. See the
+[Components overview](/docs/components) for each renderable's options.
+
+| Component   | Element      | Component    | Element       |
+| ----------- | ------------ | ------------ | ------------- |
+| `Box`       | `box`        | `Code`       | `code`        |
+| `ScrollBox` | `scrollbox`  | `Diff`       | `diff`        |
+| `Text`      | `text`       | `Markdown`   | `markdown`    |
+| `Input`     | `input`      | `LineNumber` | `line-number` |
+| `Textarea`  | `textarea`   | `AsciiFont`  | `ascii-font`  |
+| `Select`    | `select`     | `Image`      | `image`       |
+| `TabSelect` | `tab-select` | `Video`      | `video`       |
+
+Inside `Text`, use the text modifiers `Span`, `B` (or `Strong`), `I` (or `Em`), `U`, `A`, and `Br`.
+`TimeToFirstDraw` (`time-to-first-draw`) shows how long the first frame took.
+
+The components follow these rules:
+
+- Every option of the renderable is a prop, such as `width`, `flexDirection`, `fg`, or `border`.
+- `style` takes an object of the same options, as in the React and Solid bindings. Props override `style`.
+- `bind:ref` gives the renderable once it is mounted, and `undefined` after it is removed.
+- `Input` supports `bind:value`. `Select` and `TabSelect` support `bind:selectedIndex`. Your own `onInput` or
+  `onChange` handler still runs.
+
+```svelte
+<script lang="ts">
+  import type { InputRenderable } from "@opentui/core"
+  import { Input } from "@opentui/svelte/components"
+
+  let input = $state<InputRenderable>()
+  let value = $state("")
+
+  $effect(() => input?.focus())
+</script>
+
+<Input bind:ref={input} bind:value onSubmit={(text) => console.log(text)} />
+```
+
+### Lowercase elements
+
+You can use each component's element directly, such as `<box>` or `<tab-select>`. Elements cost less than
+components, which helps in large lists. `svelte-check` cannot type them: it checks lowercase tags as HTML and
+lowercases their attribute names.
+
+These rules differ from Svelte in the browser:
+
+- A bare attribute means `true`, as in JSX: `<box border>`.
+- Static attribute values stay strings. Write numbers and booleans as expressions: `<box height={3}>`, not
+  `height="3"`.
+- `style` on an element arrives as a string and is ignored. Use flat props, or `style` on a component.
+- `on*` props, such as `onMouseDown` and `onInput`, become renderable event props. Several listeners on one event,
+  such as an `onMouseDown` prop and an `on()` call from `svelte/events`, all run.
+- Text and the text modifiers (`<span>`, `<b>`, `<a href>`, and the others) must be inside `<text>`. Other elements
+  cannot be inside `<text>`. Either mistake throws. Whitespace between elements is ignored.
+- A whitespace run in markup text that contains a newline becomes one space, so you can indent text across lines. A
+  value inserted with `{expression}` keeps its newlines.
+- There is no `bind:this`. Use a component's `bind:ref`, or an `{@attach}` whose node has a `renderable` property.
+
+### Unsupported Svelte features
+
+Svelte rejects these features with a compile error in custom renderer components:
+
+- `bind:` on elements
+- transitions and animations
+- `{@html}`
+- `<svelte:window>`, `<svelte:document>`, `<svelte:body>`, and `<svelte:head>`
+
+A component's `<style>` block compiles but has no effect.
+
+## API reference
+
+### `render(component, props?, rendererOrConfig?)`
+
+Mount `component` into a `CliRenderer`. Pass an existing renderer or a `CliRendererConfig`.
+
+```ts
+import { render } from "@opentui/svelte"
+import App from "./App.svelte"
+
+const app = await render(App, {}, { targetFps: 30, exitOnCtrlC: false })
+```
+
+The promise resolves to an object with these fields:
+
+- `exports`: the values the root component exports.
+- `unmount()`: unmounts the component.
+- `renderer`: the renderer that holds the component.
+
+### `testRender(component, props?, options?)`
+
+Mount `component` into a test renderer from `@opentui/core/testing`. It returns the Core `TestRendererSetup` with
+`exports` and `unmount()` added. See [Testing](#testing).
+
+### `useRenderer()`
+
+Return the `CliRenderer` that holds the component. Call it while the component initializes, as you would
+`getContext()`.
+
+### `extend(renderables)`
+
+Register custom renderable classes as lowercase elements.
+
+```ts
+import { BoxRenderable } from "@opentui/core"
+import { extend } from "@opentui/svelte"
+
+extend({ panel: BoxRenderable })
+```
+
+`svelte-check` accepts any props on an element that it does not know, such as `<panel>`. For typed props and
+`bind:ref`, write a wrapper component as the built-in components do. `forwardFunctionProps()` passes function props
+to the element. Svelte's spread drops a function prop unless its name starts with `on`.
+
+```svelte
+<!-- Gauge.svelte -->
+<script lang="ts">
+  import type { SvelteElement } from "@opentui/svelte"
+  import { forwardFunctionProps, type WrapperProps } from "@opentui/svelte/components"
+  import type { GaugeOptions, GaugeRenderable } from "./gauge-renderable.js"
+
+  let { ref = $bindable(), style, ...rest }: WrapperProps<GaugeOptions, GaugeRenderable> = $props()
+
+  const attachRef = (node: SvelteElement) => {
+    ref = node.renderable as GaugeRenderable
+    return () => (ref = undefined)
+  }
+</script>
+
+<gauge {...style} {...rest} {@attach attachRef} {@attach forwardFunctionProps(rest)}></gauge>
+```
+
+Read [Custom renderables](/docs/extend/custom-renderables) to draw custom content.
+
+For plugin slots, see [Svelte plugin slots](/docs/plugins/svelte).
+
+## Lifecycle and cleanup
+
+`render()` resolves after the component mounts and its effects run, so `bind:ref` values are set. Destroying the
+renderer unmounts the component and runs its `onDestroy` callbacks and effect teardowns. `unmount()` removes the
+component and leaves the renderer running.
+
+When you pass a renderer, the code that created it must destroy it. When `render()` creates the renderer from a
+config, a component can get it with `useRenderer()` and call `renderer.destroy()` during application shutdown.
+
+If mounting throws, `render()` unmounts the component before it rethrows the error. It also destroys a renderer that
+it created.
+
+See [Lifecycle and cleanup](/docs/core-concepts/lifecycle) for renderer shutdown and failure handling.
+
+## Scrollback writers
+
+In [`split-footer`](/docs/core-concepts/renderer#choose-a-screen-mode) mode, the Svelte binding includes helpers that
+render a component into a scrollback commit.
+
+### `writeSvelteToScrollback(renderer, component, props?, options?)`
+
+Render a component once and append it as a scrollback commit.
+
+```ts
+import { writeSvelteToScrollback } from "@opentui/svelte"
+import LogLine from "./LogLine.svelte"
+
+writeSvelteToScrollback(renderer, LogLine, { message: "api responded in 12ms" })
+```
+
+### `createScrollbackWriter(component, props?, options?)`
+
+Create a writer that you pass to `renderer.writeToScrollback()`. `props` can be a function of the scrollback render
+context.
+
+The component sees a renderer with the snapshot's size through `useRenderer()` and `useTerminalDimensions()`. Without
+a `height` option, the writer measures the snapshot until its height settles. The options are the same as
+[Solid's](/docs/bindings/solid#options): `width`, `height`, `rowColumns`, `startOnNewLine`, and `trailingNewline`.
+
+## Hooks
+
+Call these hooks while a component initializes. Each one subscribes when the component mounts and unsubscribes when
+the component is destroyed.
+
+| Hook                                       | Behavior                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `useKeyboard(callback, { release? })`      | Calls back for each key press, including repeats. With `release: true`, it also calls back for releases.     |
+| `usePaste(callback)`                       | Calls back for each bracketed paste. Read the text with `decodePasteBytes(event.bytes)` from Core.           |
+| `onResize(callback)`                       | Calls back with the new width and height after a resize.                                                     |
+| `onFocus(callback)`, `onBlur(callback)`    | Calls back when the terminal window gains or loses focus.                                                    |
+| `useSelectionHandler(callback)`            | Calls back for each text selection.                                                                          |
+| `useTerminalDimensions()`                  | Returns an object whose `width` and `height` update on resize when read in markup or an effect.              |
+| `onAnimationTick(fps, callback, options?)` | Calls back on the renderer's animation clock. `fps` can be a function. `undefined` pauses the callback.      |
+| `useTimeline(options?)`                    | Returns a `Timeline` that plays on mount unless `autoplay` is `false`, and stops when the component is gone. |
+
+State that an `onAnimationTick` callback sets draws in the same frame. Read
+[Animation and Timeline](/docs/application-apis/animation) for scheduling and engine ownership.
+
+```svelte
+<script lang="ts">
+  import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/svelte"
+
+  const renderer = useRenderer()
+  const size = useTerminalDimensions()
+
+  useKeyboard((key) => {
+    if (key.name === "q") renderer.destroy()
+  })
+</script>
+
+<text>{size.width}x{size.height}, press q to quit</text>
+```
+
+## Special components
+
+### `Portal`
+
+Render children into a box under the renderer's root, or under the renderable that you pass as `mount`. Use it for
+content such as modals and overlays. The content keeps the component's context and state. The box is destroyed with
+the block that holds the `Portal`.
+
+```svelte
+<script lang="ts">
+  import type { BoxRenderable } from "@opentui/core"
+  import { Box, Portal, Text } from "@opentui/svelte/components"
+
+  let overlay = $state<BoxRenderable>()
+</script>
+
+<Box bind:ref={overlay} position="absolute" />
+<Portal mount={overlay}>
+  <Text>Rendered inside the overlay box</Text>
+</Portal>
+```
+
+## Runtime-loaded modules
+
+Svelte hosts that load components at runtime use this framework-specific preload:
+
+```toml
+preload = ["@opentui/svelte/runtime-plugin-support"]
+```
+
+See [Load plugins and modules at runtime](/docs/extend/runtime-plugins) for Bun setup, module maps, and trust
+boundaries.
+
+## Testing
+
+`testRender(component, props?, options?)` mounts a component on a Core test renderer. Destroying the test renderer
+unmounts the component.
+
+Svelte applies state changes in a microtask. Call `flushSync()` from `svelte` before `renderOnce()` to apply them
+first.
+
+```ts
+import { expect, test } from "bun:test"
+import { testRender } from "@opentui/svelte"
+import { flushSync } from "svelte"
+import App from "./App.svelte"
+
+test("renders the application", async () => {
+  const setup = await testRender(App, {}, { width: 20, height: 4 })
+
+  try {
+    flushSync()
+    await setup.renderOnce()
+    expect(setup.captureCharFrame()).toContain("Hello")
+  } finally {
+    setup.renderer.destroy()
+  }
+})
+```
+
+Use the returned setup for frame capture, waits, resize, keyboard and mouse input, and external output. Always destroy
+the renderer during test cleanup.
+
+## Example: counter
+
+```svelte
+<!-- Counter.svelte -->
+<script lang="ts">
+  import { useKeyboard, useRenderer } from "@opentui/svelte"
+
+  const renderer = useRenderer()
+  let count = $state(0)
+
+  useKeyboard((key) => {
+    if (key.name === "up") count++
+    if (key.name === "down") count--
+    if (key.name === "escape") renderer.destroy()
+  })
+</script>
+
+<box border padding={2}>
+  <text>Count: {count}</text>
+  <text fg="#888">Up/Down to change, ESC to close</text>
+</box>
+```
+
+## Solid and Svelte differences
+
+| Aspect             | Solid                                  | Svelte                                                 |
+| ------------------ | -------------------------------------- | ------------------------------------------------------ |
+| Render function    | `render(() => <App />)`                | `render(App, props)`                                   |
+| Element naming     | snake_case (`ascii_font`)              | kebab-case (`ascii-font`), or components (`AsciiFont`) |
+| State              | `createSignal`                         | `$state`                                               |
+| Effects            | `onMount`, `onCleanup`                 | `$effect`, `onDestroy`                                 |
+| Dimensions         | Returns a signal: `dimensions().width` | Returns an object: `dimensions.width`                  |
+| Renderable refs    | `ref={setRef}`                         | `bind:ref` on a component                              |
+| Special components | `Portal`, `Dynamic`                    | `Portal`; use `<svelte:element>` for dynamic elements  |
+
+## Next
+
+- [Solid bindings](/docs/bindings/solid) describes the Solid binding that this one mirrors.
+- [Components overview](/docs/components) lists each component's options.
+- [Svelte plugin slots](/docs/plugins/svelte) renders plugin contributions as Svelte components.
+- [Svelte keymap integration](/docs/keymap/svelte) connects application commands to Svelte state.
+- [Package entry points](/docs/reference/package-entrypoints) lists the public Svelte imports.
+- [Testing](/docs/core-concepts/testing) covers renderer cleanup and input helpers.
