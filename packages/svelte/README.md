@@ -383,8 +383,9 @@ which Svelte's spread drops unless their name starts with `on`:
 
 ## Examples
 
-`examples/` holds a menu of small apps: a counter, an input form, and a scroll box of 1000 rows. From
-`packages/svelte`:
+`examples/` holds a menu of apps: a counter, an input form, a scroll box of 1000 rows, and a task board. The task
+board, in `examples/tasks`, keeps its state in a class with rune fields and combines tabs, a scrolling list, a detail
+pane, a dialog in a `Portal`, and a progress bar driven by `onAnimationTick`. From `packages/svelte`:
 
 ```bash
 bun examples/index.ts

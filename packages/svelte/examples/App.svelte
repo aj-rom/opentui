@@ -5,18 +5,25 @@
   import Counter from "./Counter.svelte"
   import InputDemo from "./InputDemo.svelte"
   import ScrollDemo from "./ScrollDemo.svelte"
+  import TaskBoard from "./tasks/TaskBoard.svelte"
 
   const examples: { name: string; description: string; component: Component }[] = [
     { name: "Counter", description: "State, keyboard input and markup updates", component: Counter },
     { name: "Input", description: "bind:value, bind:ref and paste", component: InputDemo },
     { name: "Scroll", description: "A ScrollBox of 1000 rows with an each block", component: ScrollDemo },
+    { name: "Task board", description: "Tabs, a list, a detail pane, a Portal dialog and animation", component: TaskBoard },
   ]
 
   let current = $state<(typeof examples)[number]>()
   let selectedIndex = $state(0)
 
   useKeyboard((key) => {
-    if (key.name === "escape") current = undefined
+    if (key.name !== "escape") return
+    // An example that handles Escape itself, such as closing a dialog, prevents its default. Listeners run in the
+    // order they subscribed, so check after they all have.
+    queueMicrotask(() => {
+      if (!key.defaultPrevented) current = undefined
+    })
   })
 </script>
 
